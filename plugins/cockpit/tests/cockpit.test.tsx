@@ -164,3 +164,22 @@ test('English, with a tab and a pill switched off', { options: { language: 'en',
   expect(alts.some(a => a.startsWith('5h limit'))).toBe(true)
   await band.unmount()
 })
+
+test('a closed pane is not opened again at session start', async ($, on) => {
+  mock.clock(on, { now: 1_000_000 })
+  let opens = 0
+  on('command.register', () => ({ value: { command: 'cockpit' } }))
+  on('ui.open', () => {
+    opens++
+    return { value: { isPlaced: true } }
+  })
+  on('store.get', () => ({ value: true }))
+  on('session.usage', () => ({ value: USAGE }))
+  on('settings.read', () => ({ value: {} }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/work' }))
+  on('session.repo', () => ({ value: null }))
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(opens).toBe(0)
+})

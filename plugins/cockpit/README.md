@@ -9,7 +9,7 @@
 ## What you get
 
 - 🎛️ **Band** above the prompt: context, the 5h limit, the prompt cache and running agents at a glance, plus Claude's task list as a progress bar
-- 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history
+- 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history. Close it and it stays closed until you type `/cockpit`
 - 🧾 **Reply line** under each reply: duration, tool calls, context added, cache hit rate
 - 🔔 **Sounds and toasts** when Claude is done, needs you or fails
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
