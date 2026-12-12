@@ -96,10 +96,14 @@ const capital = (s: string) => (s ? `${s[0]!.toUpperCase()}${s.slice(1)}` : s)
 const paneTitle = (_l: Live | null) => 'Cockpit'
 const modelLine = (l: Live) => `${modelName(l.model)}${l.effort ? ` (${capital(l.effort)})` : ''}`
 
+// Set in the plugin's store when the person closes the pane.
+const CLOSED = 'paneClosed'
+
 // Called from the one session.start hook in data.ts.
 export async function startPane($: EngineInterface) {
   await $.command.register({ name: 'cockpit', description: t().openPane })
-  void $.ui.open({ id: PANE, title: paneTitle(await getLive($)) })
+  // Closed by hand stays closed, in this and later sessions, until /cockpit asks for it.
+  if (!(await $.store.get(CLOSED))) void $.ui.open({ id: PANE, title: paneTitle(await getLive($)) })
   // While a step, an agent or a command runs, the pane's clocks move every second; idle, data.ts's
   // 30-second tick is enough. Only while the pane is open.
   $.clock.every(1000, () => {
@@ -559,7 +563,14 @@ export function registerPane(on: On, options: PaneOptions = {}) {
   const off = { agents: options.tabAgents === false, files: options.tabFiles === false } as Record<string, boolean>
   SHOW = { rings: options.paneRings !== false, repo: options.paneRepo !== false, history: options.tabHistory !== false, tabs: TABS.filter(tab => !off[tab.key]) }
 
+  on('ui.close', async ($, e, next) => {
+    if (e.id === PANE && e.origin.kind === 'person') await $.store.set(CLOSED, true)
+
+    return next(e)
+  })
+
   on('command.run', { command: 'cockpit' }, async $ => {
+    await $.store.delete(CLOSED)
     await $.ui.open({ id: PANE, title: paneTitle(await getLive($)) })
 
     return { text: t().opened }
