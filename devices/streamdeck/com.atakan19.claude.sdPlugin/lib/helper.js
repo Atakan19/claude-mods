@@ -4,10 +4,14 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 
 const PIPE = '\\\\.\\pipe\\claude-ui'
 
-export function startHelper(exe, onButtons) {
+// Run from a copy outside the plugin: the app deletes the plugin's folder the moment it ended it for an update, and
+// fails on a program that still runs in there.
+export function startHelper(exe, dir, onButtons) {
   let child = null
   let hasPipe = false
   let isOver = false
@@ -15,7 +19,15 @@ export function startHelper(exe, onButtons) {
 
   function open() {
     if (isOver || !isWindows || !fs.existsSync(exe)) return
-    child = spawn(exe, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
+    const copy = path.join(dir, path.basename(exe))
+    try {
+      fs.copyFileSync(exe, copy)
+    } catch {
+      // The one of the plugin before is still ending.
+      setTimeout(open, 1_000).unref()
+      return
+    }
+    child = spawn(copy, [], { cwd: os.homedir(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
     let rest = ''
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', text => {

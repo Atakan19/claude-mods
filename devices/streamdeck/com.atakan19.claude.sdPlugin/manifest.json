@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.atakan19.claude",
   "Name": "Claude",
-  "Version": "0.1.0.0",
+  "Version": "0.1.1.0",
   "Author": "Atakan19",
   "Description": "Answer Claude Code from the Stream Deck: allow or deny, pick an answer, send a prompt, stop. Unofficial, not made by Anthropic. Needs the cockpit mod.",
   "URL": "https://github.com/Atakan19/claude-mods",

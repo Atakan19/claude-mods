@@ -15,7 +15,7 @@ prepare()
 
 let config = readConfig(lang)
 const socket = new WebSocket(`ws://127.0.0.1:${args.port}`)
-const helper = startHelper(path.join(here, 'bin', 'claude-window.exe'), list => app.onAppButtons(list))
+const helper = startHelper(path.join(here, 'bin', 'claude-window.exe'), DIR, list => app.onAppButtons(list))
 const app = createApp({
   emit: message => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(message)),
   uuid: args.pluginUUID,
