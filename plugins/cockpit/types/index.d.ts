@@ -104,8 +104,15 @@ export type ToolPlan = Plan & { id: string }
 // handoff until the context drops below the size; `toasted` once the one toast was shown.
 export type HandoffState = { phase: 'watching' | 'saving' | 'finishing'; mode: 'clear' | 'compact'; armed: boolean; toasted: boolean }
 
-// A permission prompt shown as a card: the pane's id, the tool, everything it was called with, and which agent asks.
-export type Ask = { id: string; tool: string; text: string; by?: string }
+// A question of Claude's as the card draws it.
+export type Question = { question: string; options: { label: string; description?: string }[] }
+
+// What waits for the person, shown as a card beside the chat: the pane's id, the tool, everything it was called
+// with, and which agent asks; `explain` is Haiku's sentence. A question has its choices, `answers` the ones taken.
+export type Ask = { id: string; tool: string; text: string; by?: string; explain?: string; questions?: Question[]; answers?: string[] }
+
+// A card on top of the pane. `askId` names the ask of another chat its buttons answer.
+export type Card = { id: string; kind: 'failed' | 'waiting' | 'question'; title: string; at: number; text?: string; code?: string; askId?: string; options?: string[]; canRetry?: boolean }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -132,6 +139,7 @@ declare module 'claude-code' {
       repoOpen: boolean
       handoff: HandoffState
       asks: Ask[]
+      cards: Card[]
     }
   }
 }

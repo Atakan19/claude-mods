@@ -12,8 +12,8 @@
 - 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history. Close it and it stays closed until you type `/cockpit`
 - 🧾 **Reply line** under each reply: duration, tool calls, context added, cache hit rate
 - 🔔 **Sounds and toasts** when Claude is done, needs you (and what for) or fails
-- 💬 **Your other chats** (desktop app): the chat you have open says when another one waits for you, is done or failed
-- ✋ **Permission card** (desktop app): what Claude asks permission for, beside the chat, with Allow and Deny
+- 💬 **Your other chats** (desktop app): the open chat says when another one waits for you, is done or failed. One on the same computer is answered from a card on top of the cockpit pane: allow, deny, or pick an answer
+- ✋ **Permission and question cards** (desktop app): what Claude asks, on top of the cockpit pane, answered with one press; Haiku says in one sentence what the call would do
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
 - 🧩 **Every part switchable** on its own, so you keep only what you want
@@ -66,7 +66,9 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `spinner` | on | the tool count in the working line |
 | `sounds`, `toasts` | on | the sound and the toast when Claude is done, waits or fails |
 | `otherChats` | on | in the open chat, say when another of your chats waits, is done or failed (desktop app) |
-| `approve` | on | the permission card with Allow and Deny (desktop app) |
+| `approve` | on | the cards that answer a permission prompt or a question (desktop app), from another chat of the computer too |
+| `cards` | on | the cards for another chat's permission or question, a failed turn; off, toasts alone tell of them |
+| `explain` | on | Haiku's sentence on what a call would do and what a turn over 30 seconds came to; a small request each, counted in your usage |
 | `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff` (one toast too); `0` turns the hint and the command off |
 
 </details>
@@ -111,8 +113,10 @@ With `planTool` on, Claude also gets a `progress` tool: for a job in stages it o
 | Reply line | under each reply | duration, tool calls, context added, cache hit rate |
 | Spinner | the working line | tool calls so far this turn |
 | Sounds | | a sound when Claude is done, needs you (a permission dialog, a question) or fails |
-| Permission card | a tab beside the chat | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for questions and plans, or for calls too long to show in full |
-| Toasts | in the chat | Claude done, waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
+| Permission card | on top of the pane | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for plans, or for calls too long to show in full |
+| Question card | on top of the pane | Claude's question with its choices, one press each; several questions come one after the other. Your own words, and questions with several choices at once, go into the app's dialog |
+| Notice cards | on top of the pane | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. A card goes when it is answered, closed or over. If the pane was closed, it opens for a card and closes with the last one. Buttons hear a press only after 0.6 seconds, so a new card cannot catch a click meant for something else |
+| Toasts | in the chat | Claude done (after a long turn with one sentence on what came of it), waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
 
 </details>
 
@@ -127,8 +131,10 @@ Fork it, or copy the folder. Each part lives in a file of its own under `hooks/`
 | `band.tsx`, `pills.ts`, `progress.ts` | the band, its pills, the plan bars and agent strips |
 | `pane.tsx` | the pane and its tabs |
 | `plan.ts`, `reply.tsx`, `spinner.ts` | the task list reader, the reply line, the working line |
-| `chats.ts` | the toasts about your other chats |
-| `ask.tsx` | what Claude waits for: the toast and the permission card |
+| `cards.tsx` | the notice cards and their buttons |
+| `chats.ts` | the news of your other chats, and the answers to them |
+| `ask.tsx` | what Claude waits for: the permission card, the question card, the toast |
+| `brief.ts` | Haiku's sentence |
 | `look.ts`, `clawd.ts` | colors and drawings: rings, tree, Clawd's outfits |
 | `data.ts`, `state.ts` | what is read from Claude Code and kept for the session |
 | `sound.ts`, `sounds/` | the sounds and when they play |
@@ -147,18 +153,19 @@ claude --plugin-dir .
 
 - The cache lifetime is inferred: 1 hour on a subscription, 5 minutes on an API key. Mods cannot read the real one.
 - The app shows a mod's toasts only for the chat you have open, so that chat speaks for the others, up to 10 seconds late. A cloud chat knows all your cloud chats and the local ones with Remote Control on; a local chat knows the other local chats of that computer, named by their folder. While no chat is open, or the open one's cloud machine is asleep, nothing is said.
+- Only chats of the same computer can be answered from another one. A cloud chat's machine shares nothing with the others, so its toast says what it waits for and you answer in that chat.
 - The reply line is matched to its turn by text: two identical replies show the newer line.
 - Right after `/compact` the context size is Claude Code's local estimate; the next reply brings the exact one.
 - Figures appear after the first reply; the turn history starts over when the mod reloads.
 
 ## Privacy
 
-Sends nothing of yours; no files read. One request leaves it: while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds, through the session's own connection, to tell of your other chats (off with `otherChats=false`; it reads each chat's title and status, keeps them in memory only). On your computer it notes each session's folder name and status in a file of its own for the same purpose, dropped after a day. It answers a permission prompt only when you press Allow or Deny on its card, never on its own. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
+Reads no files. Two kinds of requests leave it, both through the session's own connection to Claude. For Haiku's sentence it sends the call that waits for your permission, or the end of a long turn's reply (off with `explain=false`). And while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to tell of your other chats (off with `otherChats=false`; it reads each chat's title, status and one-line summary, keeps them in memory only). On your computer it notes each session's folder name, status, what it waits for (the call or question, until it is answered) and Haiku's sentence in a file of its own for the same purpose, dropped after a day. It answers a permission prompt or a question only when you press a button on a card, never on its own. The answer to another chat passes through that same file, so a program that may write to Claude Code's own folder on your computer could write one too, as it could change your permission settings there. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
 
 <details>
 <summary>Exactly what it reads</summary>
 
-The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), the arguments of a call that waits for your permission (shown on its card, gone with it), and the text of a goal set with `/goal` or proposed by Claude.
+The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), the arguments of a call that waits for your permission (shown on its card, gone with it), the questions Claude asks with their choices, the last reply of a turn (for Haiku's sentence), and the text of a goal set with `/goal` or proposed by Claude.
 
 In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player.
 

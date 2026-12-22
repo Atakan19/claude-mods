@@ -1,4 +1,4 @@
-import type { EngineInterface, On, SessionUsage } from 'claude-code'
+import type { EngineInterface, On, SessionUsage, TurnCompleteInput } from 'claude-code'
 
 import type { Env, GitFile, Live, Turn } from '../types'
 import { cacheLeft, cacheTtlMs, k, modelName, span } from './format'
@@ -6,7 +6,9 @@ import { retitlePane, startPane } from './pane'
 import { clearDonePlan, LIST_TOOLS, nudgeIfStuck, startPlanTool } from './plan'
 import { FOLD_MS } from './progress'
 import { askOver } from './ask'
-import { startChats } from './chats'
+import { oneLine, sumUp } from './brief'
+import { dropCard, showCard } from './cards'
+import { noteOwnText, startChats } from './chats'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
@@ -131,10 +133,25 @@ async function noteShell($: EngineInterface, description: string | undefined, id
 }
 
 // The sound when it is on, and a toast too: the person may have no speakers on.
-export async function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: boolean, toasts: boolean, text = ALERT[kind]()) {
+export function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: boolean, toasts: boolean, text = ALERT[kind]()) {
   if (sounds) play($, kind)
-  if (!toasts) return
-  $.ui.toast(text, { timeoutMs: 10_000 })
+  if (toasts) $.ui.toast(text, { timeoutMs: 10_000 })
+}
+
+// This chat's own turn is over: the toast says so, after a long turn with Haiku's sentence on what came of it.
+// A failed one stays on top of the pane with its reason, to go on from there.
+const OWN_CARD = 'own'
+const LONG_TURN_MS = 30_000
+async function sayEnd($: EngineInterface, e: TurnCompleteInput, sounds: boolean, toasts: boolean, otherChats: boolean) {
+  if (e.reason !== 'answer') {
+    const why = e.reason === 'refusal' ? e.refusal.explanation || t().cardRefused : e.answer.trim() || t().cardError
+    alert($, 'error', sounds, toasts)
+    return showCard($, { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at: await $.clock.now() })
+  }
+  if (sounds) play($, 'done')
+  const text = e.durationMs < LONG_TURN_MS || e.answer.trim() === '' ? '' : await sumUp($, e.answer).catch(() => '')
+  alert($, 'done', false, toasts, text ? `${t().done}: ${text}` : t().done)
+  if (text && otherChats) await noteOwnText($, text)
 }
 
 // What fills the context, counted locally ('summary': no request is made).
@@ -380,6 +397,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
+    await dropCard($, OWN_CARD)
     const l = await getLive($)
     turnStart = { ctx: l?.ctxTokens ?? 0, cost: l?.costUsd ?? 0, tools: 0, prompt: e.text.split('\n')[0]!.trim().slice(0, 80) }
     await setRunning($, { tools: 0 })
@@ -433,7 +451,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
       }
       return next(e)
     }
-    if (!e.isAborted) void alert($, e.reason === 'answer' ? 'done' : 'error', sounds, toasts)
+    if (!e.isAborted) void sayEnd($, e, sounds, toasts, otherChats).catch(() => {})
     await apply($, await $.session.usage(), toasts, {
       ...(await countContext($)).parts,
       lastRequestAt: await $.clock.now(),
