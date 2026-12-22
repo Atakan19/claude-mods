@@ -1,0 +1,10 @@
+{
+  "name": "tidy",
+  "version": "0.1.0",
+  "description": "House rules for every session: remove finished worktrees, archive finished chats",
+  "author": { "name": "Atakan19" },
+  "userConfig": {
+    "worktrees": { "type": "boolean", "title": "Worktrees", "description": "Claude removes the worktrees a session made once their work has landed", "default": true },
+    "archive": { "type": "string", "title": "Archive finished chats", "description": "ask: Claude offers to archive a finished chat; auto: it archives without asking; off: no rule", "options": ["ask", "auto", "off"], "default": "ask" }
+  }
+}

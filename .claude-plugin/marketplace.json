@@ -7,6 +7,11 @@
       "name": "cockpit",
       "source": "./plugins/cockpit",
       "description": "Session cockpit: band above the prompt, detail pane, a line under each reply"
+    },
+    {
+      "name": "tidy",
+      "source": "./plugins/tidy",
+      "description": "House rules for every session: remove finished worktrees, archive finished chats"
     }
   ]
 }
