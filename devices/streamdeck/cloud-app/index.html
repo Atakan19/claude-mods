@@ -105,7 +105,15 @@ if (!desktop?.fs) {
 } else if (!db) say('Die Datenbank ist nicht erreichbar. Bist du in der Claude-App angemeldet?')
 else {
   desktop.app.dock.setIcon(icon()).catch(() => {})
-  if ((await desktop.permissions.state('full-access')) === 'granted') run()
+  // Not known yet for a while after the computer starts: until Claude has signed in.
+  const access = async () => {
+    for (let i = 0; i < 120; i += 1) {
+      const state = await desktop.permissions.state('full-access').catch(() => 'unavailable')
+      if (state !== 'unavailable') return state
+      await new Promise(resolve => setTimeout(resolve, 1000))
+    }
+  }
+  if ((await access()) === 'granted') run()
   else {
     say('Die App braucht einmal deine Erlaubnis. Sie liest und schreibt nur im Ordner .claude-deck.')
     offer('Verbinden', run)

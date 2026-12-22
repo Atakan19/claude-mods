@@ -38,7 +38,7 @@ A chat in the cloud cannot reach your computer. The app in `streamdeck/cloud-app
 
 1. Have Claude create an artifact named **Claude Deck** from the two files `index.html` and `bridge.js` in that folder, with the capabilities `db` and `desktop`. Keep it private.
 2. Open it in the Claude desktop app, install it as an app, open that and press **Verbinden** (connect). It asks for access to your files and uses only the folder `.claude-deck`.
-3. Leave it running; its window may be minimized. When it is closed, the home screen of the keys says that the cloud is off.
+3. Leave it running; its window may be minimized. It closes with the Claude app; the home screen of the keys then says that the cloud is off, and a press there opens it again.
 
 The app's own words are German so far.
 

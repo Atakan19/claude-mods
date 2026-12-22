@@ -6,6 +6,8 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
+// Where Windows keeps the shortcut of the Claude Deck app once it is installed.
+const SHORTCUTS = path.join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Claude Apps')
 const PIPE = '\\\\.\\pipe\\claude-ui'
 
 // Run from a copy outside the plugin: the app deletes the plugin's folder the moment it ended it for an update, and
@@ -50,6 +52,11 @@ export function startHelper(exe, dir) {
   return {
     hasWindow: () => hasPipe,
     show,
+    openCloud: () => {
+      const name = fs.readdirSync(SHORTCUTS).find(n => /^Claude Deck\b.*\.lnk$/.test(n))
+      if (!name) throw new Error('Claude Deck is not installed')
+      spawn('explorer.exe', [path.join(SHORTCUTS, name)], { stdio: 'ignore' }).on('error', () => {})
+    },
     window: command => {
       if (child) show()
       const pipe = net.connect(PIPE, () => pipe.end(`${command}\n`))

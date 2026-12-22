@@ -142,8 +142,9 @@ function home(chats, view, w, { prompts, hasWindow, cloud }) {
   const target = targetOf(chats, view)
   // The tiles keep their places while states change, except that whoever waits comes first.
   const all = [...chats].sort((a, b) => Number(RANK[a.state] !== 0) - Number(RANK[b.state] !== 0) || Number(b.isOpen) - Number(a.isOpen) || (a.id < b.id ? -1 : 1))
-  // Four fit beside the gauge; past that, three and a key for the rest.
-  const per = all.length > COLUMNS - 1 ? COLUMNS - 2 : COLUMNS - 1
+  // Four keys beside the gauge, one less while the cloud's app is closed; the last turns the page where they are too few.
+  const free = COLUMNS - (cloud === 'off' ? 2 : 1)
+  const per = all.length > free ? free - 1 : free
   const pages = Math.max(1, Math.ceil(all.length / per))
   const at = view.chatPage % pages
   const shown = all.slice(at * per, (at + 1) * per)
@@ -151,6 +152,7 @@ function home(chats, view, w, { prompts, hasWindow, cloud }) {
   const tiles = shown.map(c => ({ image: key(c.title, { dot: LOOK[c.state], note: label[c.state], isOn: c.id === target?.id }), action: { do: 'target', chat: c.id } }))
   if (pages > 1) tiles[per] = { image: key(w.next, { note: `${at + 1}/${pages}`, isDim: true }), action: { do: 'chats' } }
   if (tiles.length === 0) tiles.push({ image: key(w.none, { isDim: true, bg: C.bg }) })
+  if (cloud === 'off') tiles[COLUMNS - 2] = { image: key(w.cloudOff, { dot: C.failed, note: w.start }), action: { do: 'cloud' } }
   const usage = target?.usage
   const meters = usage ? [{ name: w.context, percent: usage.context }, ...(usage.fiveHour === undefined ? [] : [{ name: w.fiveHour, percent: usage.fiveHour }]), ...(usage.sevenDay === undefined ? [] : [{ name: w.sevenDay, percent: usage.sevenDay }])] : []
   const first = pad(tiles)
@@ -172,7 +174,7 @@ function home(chats, view, w, { prompts, hasWindow, cloud }) {
           { image: key(w.dictate, { icon: 'mic' }), action: { do: 'window', command: 'toggle' } },
           { image: key(w.send, { icon: 'send', bg: C.coral }), action: { do: 'window', command: 'send' } },
         ]
-      : [null, null, cloud === 'off' ? { image: key(w.cloudOff, { dot: C.failed }) } : null, { image: key(w.app, { icon: 'window' }), action: { do: 'app' } }]),
+      : [null, null, null, { image: key(w.app, { icon: 'window' }), action: { do: 'app' } }]),
   ]
   return lay([first, second, third], 'home')
 }

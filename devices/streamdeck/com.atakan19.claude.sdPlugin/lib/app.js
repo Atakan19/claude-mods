@@ -134,6 +134,7 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, cloud
     },
     leave: (_, device) => leave(device),
     app: () => helper.show(),
+    cloud: () => helper.openCloud(),
     window: a => helper.window(a.command),
   }
 

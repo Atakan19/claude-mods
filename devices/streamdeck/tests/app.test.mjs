@@ -21,7 +21,7 @@ function setup({ profile = true, lang = 'en', config = {}, cloud = null } = {}) 
     order: (id, order) => s.orders.push([id, order]),
     config: () => ({ autoSwitch: true, prompts: [{ name: 'Go on', text: 'Go on.' }], ...config }),
     cloud: () => cloud,
-    helper: { hasWindow: () => cloud === null, show: () => s.clicks.push('show'), window: c => s.clicks.push(c) },
+    helper: { hasWindow: () => true, show: () => s.clicks.push('show'), openCloud: () => s.clicks.push('cloud'), window: c => s.clicks.push(c) },
   })
   const place = { event: 'willAppear', action: 'com.atakan19.claude.key', device: 'd' }
   const each = fn => Array.from({ length: 15 }, (_, i) => fn(i))
@@ -184,10 +184,12 @@ test('more chats than fit go over pages, a cloud chat gets more time, and a stop
   const s = setup({ cloud: 'off' })
   s.chats = ['a', 'b', 'c', 'd', 'e'].map(id => chat({ id, title: `chat ${id}`, isOpen: false }))
   s.wait(700)
-  assert.deepEqual([0, 1, 2].map(s.shows), ['chat a working', 'chat b working', 'chat c working'])
+  assert.deepEqual([0, 1, 2, 3].map(s.shows), ['chat a working', 'chat b working', 'More 1/3', 'Cloud is off start'])
+  s.press(2)
+  assert.deepEqual([0, 1].map(s.shows), ['chat c working', 'chat d working'])
+  s.wait(700)
   s.press(3)
-  assert.deepEqual([0, 1, 2].map(s.shows), ['chat d working', 'chat e working', ''])
-  assert.equal(s.shows(13), 'Cloud is off')
+  assert.deepEqual(s.clicks, ['cloud'])
   s.chats = [chat({ cloud: true, state: 'waiting', asks: [permission] })]
   s.wait(1)
   s.wait(700)
