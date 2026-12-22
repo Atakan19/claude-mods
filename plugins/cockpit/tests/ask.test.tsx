@@ -30,6 +30,7 @@ function engine(on: On, seen: ReturnType<typeof fresh>, surface = 'desktop') {
     seen.tellOpened()
     return { value: { isPlaced: true } } as never
   })
+  on('ui.panes', () => ({ value: seen.opened.length > seen.closed.length ? [{ id: 'cockpit', isPlaced: true }] : [] }) as never)
   on('ui.close', (_, e) => {
     seen.closed.push({ id: e.id, value: e.value })
     return { value: undefined } as never
@@ -64,32 +65,42 @@ test('a card shows the whole call, and none is shown where it could not or may n
   expect(askLabel('Bash', touch.tool_input)).toBe('Bash (Make a file)')
 })
 
-// Presses a button on the card that opened last.
-async function press($: Engine, id: string, ...keys: string[]) {
-  const card = await $.ui.mount({
-    plugin: 'cockpit',
-    component: 'Pane',
-    requestId: id,
-    surface: 'desktop',
-    props: { title: 'x', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
-  })
-  for (const key of keys) await card.press({ key })
-  await card.unmount()
+const paneOf = { plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const
+// Presses buttons on the card that came last, each once the card stood still.
+async function press($: Engine, clock: { advance: (ms: number) => Promise<void> }, ...keys: string[]) {
+  const pane = await $.ui.mount(paneOf)
+  for (const key of keys) {
+    await clock.advance(600)
+    await pane.press({ key })
+  }
+  await pane.unmount()
 }
-test('the press decides; closing the card leaves it to the dialog', { options: { language: 'en', pane: false } }, async ($, on) => {
-  mock.clock(on, { now: 1_000_000 })
+test('the press decides, once the card stood still', { options: { language: 'en', pane: false, otherChats: false } }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const seen = fresh()
+  engine(on, seen)
+  const asked = $.classic.PermissionRequest(touch)
+  await seen.when(1)
+  // A click meant for what was there before the card came does nothing.
+  const pane = await $.ui.mount(paneOf)
+  await pane.press({ key: 'cockpit-ask-1/allow' })
+  expect(await pane.find({ type: 'Text', text: 'touch a.txt' })).toBeTruthy()
+  await clock.advance(600)
+  await pane.press({ key: 'cockpit-ask-1/allow' })
+  await pane.unmount()
+  expect((await asked).decision).toEqual({ behavior: 'allow' })
+})
+
+test("a pressed Deny declines; an answer in the app's dialog takes the card away", { options: { language: 'en', pane: false, otherChats: false } }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
   const seen = fresh()
   engine(on, seen)
   let asked = $.classic.PermissionRequest(touch)
   await seen.when(1)
-  await press($, seen.opened[0]!, 'allow')
-  expect((await asked).decision).toEqual({ behavior: 'allow' })
-  asked = $.classic.PermissionRequest(touch)
-  await seen.when(2)
-  await press($, seen.opened[1]!, 'deny')
+  await press($, clock, 'cockpit-ask-1/deny')
   expect((await asked).decision?.behavior).toBe('deny')
   asked = $.classic.PermissionRequest(touch)
-  await seen.when(3)
+  await seen.when(2)
   await $.session.state({ status: 'busy' })
   expect((await asked).decision).toBeUndefined()
 })
@@ -103,18 +114,27 @@ test('only questions a press can answer get a card', () => {
   expect(readQuestions({ questions: [{ question: 'Name?', kind: 'text' }] })).toBeNull()
 })
 
-test('questions are answered one after the other from the card, with no toast beside it', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
+test('questions are answered one after the other from the card', { options: { language: 'en', pane: false, sounds: false, otherChats: false } }, async ($, on) => {
   const clock = mock.clock(on, { now: 1_000_000 })
   const seen = fresh()
   engine(on, seen)
   const asked = $.classic.PermissionRequest({ tool_name: 'AskUserQuestion', tool_input: { questions: [tea, milk] } })
   await seen.when(1)
+  await press($, clock, `cockpit-ask-1/0-1`, `cockpit-ask-1/1-0`)
+  expect((await asked).decision).toEqual({ behavior: 'allow', updatedInput: { questions: [tea, milk], answers: { 'Tea or coffee?': 'Coffee', 'Milk?': 'Yes' } } })
+})
+
+test('with its card in view an ask needs no toast', { options: { language: 'en', pane: false, sounds: false, otherChats: false } }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const seen = fresh()
+  engine(on, seen)
+  const asked = $.classic.PermissionRequest({ tool_name: 'AskUserQuestion', tool_input: { questions: [tea] } })
+  await seen.when(1)
   await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
   await clock.advance(500)
   expect(seen.toasts).toEqual([])
-  await press($, seen.opened[0]!, 'pick0-1')
-  await press($, seen.opened[0]!, 'pick1-0')
-  expect((await asked).decision).toEqual({ behavior: 'allow', updatedInput: { questions: [tea, milk], answers: { 'Tea or coffee?': 'Coffee', 'Milk?': 'Yes' } } })
+  await $.session.state({ status: 'busy' })
+  expect((await asked).decision).toBeUndefined()
 })
 
 test('another chat of the computer may answer, in what was offered only', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
@@ -188,19 +208,14 @@ test('the card draws the whole call and goes when the dialog was answered', { op
   engine(on, seen)
   const asked = $.classic.PermissionRequest(touch)
   await seen.when(1)
-  const id = seen.opened[0]!
-  const card = await $.ui.mount({
-    plugin: 'cockpit',
-    component: 'Pane',
-    requestId: id,
-    surface: 'desktop',
-    props: { title: 'Permission', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
-  })
+  const card = await $.ui.mount(paneOf)
   expect(await card.find({ type: 'Text', text: 'touch a.txt' })).toBeTruthy()
   await card.unmount()
   await $.session.state({ status: 'busy' })
   expect((await asked).decision).toBeUndefined()
-  expect(seen.closed.at(-1)?.id).toBe(id)
+  // Opened for the card alone, the pane goes with it.
+  expect(seen.opened).toEqual(['cockpit'])
+  expect(seen.closed.at(-1)?.id).toBe('cockpit')
 })
 
 test('after /compact the band shows the new size, before the next reply', { options: { language: 'en', pane: false } }, async ($, on) => {

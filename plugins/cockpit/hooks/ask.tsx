@@ -1,15 +1,16 @@
 import type { EngineInterface, On } from 'claude-code'
 
-import type { Question } from '../types'
+import type { Ask, Question } from '../types'
 import { explainCall } from './brief'
-import { MAX_CODE } from './cards'
+import type { Ui } from './cards'
+import { closeAfterCard, isArmed, MAX_CODE, openForCard } from './cards'
 import { ANSWER_EVERY, noteOwnState, offerAsk, takeAnswer } from './chats'
 import { alert } from './data'
 import { t } from './i18n'
 import { C, noticeSvg } from './look'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
 
-// Claude waits for the person: a permission prompt or a question gets a card beside the chat that answers it,
+// Claude waits for the person: a permission prompt or a question gets a card on top of the cockpit pane that answers it,
 // and another chat of this computer may answer it from a card of its own; where no card shows, a toast says
 // for what. The app's own dialog stays up; whichever is answered first counts.
 
@@ -87,7 +88,7 @@ async function say($: EngineInterface, text: string, sounds: boolean, toasts: bo
 
 async function settle($: EngineInterface, id: string, value?: string) {
   open.get(id)?.settle(value)
-  await $.ui.close({ id })
+  await setAsks($, list => list.filter(a => a.id !== id))
 }
 
 // Asks the store for what the person pressed in another chat, until the ask is over.
@@ -162,12 +163,11 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
     try {
       if (isDesktop) {
         await setAsks($, list => [...list.filter(a => a.id !== id), { id, tool: e.tool_name, text, ...(by ? { by } : {}), ...(questions ? { questions } : {}) }])
-        // No `focus`: a key typed for the prompt must never answer.
-        const placed = await $.ui.open({ id, title: questions ? t().askQuestion : t().askTitle })
+        const isPlaced = await openForCard($)
         const mine = open.get(id)
-        if (mine) mine.isPlaced = placed.isPlaced
-        if (placed.isPlaced && isWaiting) saidAt = await $.clock.now()
-        if (!placed.isPlaced && !otherChats) return answer
+        if (mine) mine.isPlaced = isPlaced
+        if (isPlaced && isWaiting) saidAt = await $.clock.now()
+        if (!isPlaced && !otherChats) return answer
       }
       // Another chat's card takes one question; more of them, or a long call, it only names.
       const only = questions?.length === 1 ? questions[0]! : undefined
@@ -203,66 +203,65 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
     } finally {
       open.delete(id)
       await setAsks($, list => list.filter(a => a.id !== id))
+      await closeAfterCard($)
     }
   })
     // A failing card decides nothing.
     .catch(($, e, next) => next(e))
+}
 
-  // Closed by hand without an answer: the app's dialog still asks.
-  on('ui.close', { id: /^cockpit-ask-/ }, async ($, e, next) => {
-    const r = await next(e)
-    if (e.origin.kind !== 'plugin') open.get(e.id)?.settle()
-    return r
-  })
+// The pane was closed by hand: the app's dialogs still ask.
+export function dropAsks() {
+  for (const a of open.values()) a.settle()
+}
 
-  on('ui.render', { component: 'Pane', requestId: /^cockpit-ask-/ }, async ($, e, next) => {
-    const ask = (await getAsks($)).find(a => a.id === e.requestId)
-    if (!ask) return next(e)
-    const ui = $.ui.resolve(e)
-    const { Box, Text, Button } = ui
-    const id = ask.id
-    const head = (kind: 'waiting' | 'question', title: string) => (
-      <Box flexDirection="row" gap={1} alignItems="center">
-        {'Svg' in ui ? <ui.Svg source={noticeSvg(kind)} alt="" width={16} height={20} /> : null}
-        <Text weight="medium">{title}</Text>
-      </Box>
-    )
-    if (ask.questions) {
-      const given = ask.answers ?? []
-      const q = ask.questions[given.length]
-      if (!q) return next(e)
-      const pick = async (label: string) => {
-        const answers = [...given, label]
-        if (answers.length === ask.questions!.length) await settle($, id, JSON.stringify(answers))
-        else await setAsks($, list => list.map(a => (a.id === id ? { ...a, answers } : a)))
-      }
-      return (
-        <Box flexDirection="column" gap={1} paddingX={1}>
-          {head('question', ask.questions.length > 1 ? t().askStep(given.length + 1, ask.questions.length) : t().needsAnswer)}
-          <Text>{q.question}</Text>
-          {q.options.map((o, i) => (
-            <Box key={`o${given.length}-${i}`} flexDirection="column" gap="xs">
-              <Button key={`pick${given.length}-${i}`} label={o.label} onPress={() => pick(q.options[i]!.label)} />
-              {o.description ? <Text dimColor>{o.description}</Text> : null}
-            </Box>
-          ))}
-          <Text dimColor>{t().askOwnWords}</Text>
+export function askView($: EngineInterface, { Box, Text, Button, Svg }: Ui, ask: Ask) {
+  const id = ask.id
+  const given = ask.answers ?? []
+  const q = ask.questions?.[given.length]
+  const press = async (value?: string) => {
+    if (await isArmed($)) await settle($, id, value)
+  }
+  const pick = async (label: string) => {
+    if (!(await isArmed($))) return
+    const answers = [...given, label]
+    if (answers.length === ask.questions!.length) await settle($, id, JSON.stringify(answers))
+    else await setAsks($, list => list.map(a => (a.id === id ? { ...a, answers } : a)))
+  }
+  const title = !q ? t().askWants(ask.by ?? 'Claude', ask.tool) : ask.questions!.length > 1 ? t().askStep(given.length + 1, ask.questions!.length) : t().needsAnswer
+  return (
+    <Box key={id} flexDirection="column" gap="xs" paddingX={1} backgroundColor={C.card} borderStyle="round" borderColor={C.line}>
+      <Box flexDirection="row" gap={1} alignItems="flex-start">
+        <Svg source={noticeSvg(q ? 'question' : 'waiting')} alt="" width={16} height={20} />
+        <Box flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text weight="medium">{title}</Text>
         </Box>
-      )
-    }
-    return (
-      <Box flexDirection="column" gap={1} paddingX={1}>
-        {head('waiting', t().askWants(ask.by ?? 'Claude', ask.tool))}
-        {ask.explain ? <Text>{ask.explain}</Text> : null}
-        <Box mono backgroundColor={C.card} borderStyle="round" borderColor={C.line} paddingX={1}>
+        <Button key={`${id}/close`} plain dimColor label="✕" onPress={() => press()} />
+      </Box>
+      {q ? <Text>{q.question}</Text> : ask.explain ? <Text dimColor>{ask.explain}</Text> : null}
+      {q ? (
+        q.options.map((o, i) => (
+          <Box key={`o${given.length}-${i}`} flexDirection="row" gap={1} alignItems="center">
+            <Button key={`${id}/${given.length}-${i}`} label={o.label} onPress={() => pick(o.label)} />
+            {o.description ? (
+              <Box flexGrow={1} flexShrink={1} minWidth={0}>
+                <Text dimColor size="footnote">{o.description}</Text>
+              </Box>
+            ) : null}
+          </Box>
+        ))
+      ) : (
+        <Box mono backgroundColor={C.card} paddingX={1}>
           <Text>{ask.text}</Text>
         </Box>
+      )}
+      {q ? null : (
         <Box flexDirection="row" gap={1}>
-          <Button key="deny" label={t().askDeny} onPress={() => settle($, id, 'deny')} />
-          <Button key="allow" variant="primary" label={t().askAllow} onPress={() => settle($, id, 'allow')} />
+          <Button key={`${id}/deny`} label={t().askDeny} onPress={() => press('deny')} />
+          <Button key={`${id}/allow`} variant="primary" label={t().askAllow} onPress={() => press('allow')} />
         </Box>
-        <Text dimColor>{t().askNote}</Text>
-      </Box>
-    )
-  })
+      )}
+      <Text dimColor size="footnote">{q ? t().askOwnWords : t().askNote}</Text>
+    </Box>
+  )
 }

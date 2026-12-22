@@ -12,8 +12,8 @@
 - 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history. Close it and it stays closed until you type `/cockpit`
 - 🧾 **Reply line** under each reply: duration, tool calls, context added, cache hit rate
 - 🔔 **Sounds and toasts** when Claude is done, needs you (and what for) or fails
-- 💬 **Your other chats** (desktop app): the open chat says when another one waits for you, is done or failed. One on the same computer is answered from a card beside the open chat: allow, deny, or pick an answer
-- ✋ **Permission and question cards** (desktop app): what Claude asks, beside the chat, answered with one press; Haiku says in one sentence what the call would do
+- 💬 **Your other chats** (desktop app): the open chat says when another one waits for you, is done or failed. One on the same computer is answered from a card on top of the cockpit pane: allow, deny, or pick an answer
+- ✋ **Permission and question cards** (desktop app): what Claude asks, on top of the cockpit pane, answered with one press; Haiku says in one sentence what the call would do
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
 - 🧩 **Every part switchable** on its own, so you keep only what you want
@@ -67,7 +67,7 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `sounds`, `toasts` | on | the sound and the toast when Claude is done, waits or fails |
 | `otherChats` | on | in the open chat, say when another of your chats waits, is done or failed (desktop app) |
 | `approve` | on | the cards that answer a permission prompt or a question (desktop app), from another chat of the computer too |
-| `cards` | on | the cards beside the chat for another chat's permission or question, a failed turn; off, toasts alone tell of them |
+| `cards` | on | the cards for another chat's permission or question, a failed turn; off, toasts alone tell of them |
 | `explain` | on | Haiku's sentence on what a call would do and what a turn over 30 seconds came to; a small request each, counted in your usage |
 | `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff` (one toast too); `0` turns the hint and the command off |
 
@@ -113,10 +113,10 @@ With `planTool` on, Claude also gets a `progress` tool: for a job in stages it o
 | Reply line | under each reply | duration, tool calls, context added, cache hit rate |
 | Spinner | the working line | tool calls so far this turn |
 | Sounds | | a sound when Claude is done, needs you (a permission dialog, a question) or fails |
-| Permission card | a tab beside the chat | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for plans, or for calls too long to show in full |
-| Question card | a tab beside the chat | Claude's question with its choices, one press each; several questions come one after the other. Your own words, and questions with several choices at once, go into the app's dialog |
-| Notice cards | a tab beside the chat | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. The tab opens by itself and goes with its last card: answered, closed or over. Buttons hear a press only after 0.6 seconds, so a new card cannot catch a click meant for something else |
-| Toasts | in the chat | where no card shows it: Claude done (after a long turn with one sentence on what came of it), waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
+| Permission card | on top of the pane | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for plans, or for calls too long to show in full |
+| Question card | on top of the pane | Claude's question with its choices, one press each; several questions come one after the other. Your own words, and questions with several choices at once, go into the app's dialog |
+| Notice cards | on top of the pane | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. A card goes when it is answered, closed or over. If the pane was closed, it opens for a card and closes with the last one. Buttons hear a press only after 0.6 seconds, so a new card cannot catch a click meant for something else |
+| Toasts | in the chat | Claude done (after a long turn with one sentence on what came of it), waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
 
 </details>
 

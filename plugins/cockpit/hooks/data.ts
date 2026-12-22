@@ -139,14 +139,14 @@ export function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: bool
 }
 
 // This chat's own turn is over: the toast says so, after a long turn with Haiku's sentence on what came of it.
-// A failed one stays beside the chat with its reason, to go on from there.
+// A failed one stays on top of the pane with its reason, to go on from there.
 const OWN_CARD = 'own'
 const LONG_TURN_MS = 30_000
 async function sayEnd($: EngineInterface, e: TurnCompleteInput, sounds: boolean, toasts: boolean, otherChats: boolean) {
   if (e.reason !== 'answer') {
     const why = e.reason === 'refusal' ? e.refusal.explanation || t().cardRefused : e.answer.trim() || t().cardError
-    const isSeen = await showCard($, { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at: await $.clock.now() }).catch(() => false)
-    return alert($, 'error', sounds, toasts && !isSeen)
+    alert($, 'error', sounds, toasts)
+    return showCard($, { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at: await $.clock.now() })
   }
   if (sounds) play($, 'done')
   const text = e.durationMs < LONG_TURN_MS || e.answer.trim() === '' ? '' : await sumUp($, e.answer).catch(() => '')
