@@ -115,7 +115,7 @@ With `planTool` on, Claude also gets a `progress` tool: for a job in stages it o
 | Sounds | | a sound when Claude is done, needs you (a permission dialog, a question) or fails |
 | Permission card | on top of the pane | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for plans, or for calls too long to show in full |
 | Question card | on top of the pane | Claude's question with its choices, one press each; several questions come one after the other. Your own words, and questions with several choices at once, go into the app's dialog |
-| Notice cards | on top of the pane | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. A card goes when it is answered, closed or over. If the pane was closed, it opens for a card and closes with the last one. Buttons hear a press only after 0.6 seconds, so a new card cannot catch a click meant for something else |
+| Notice cards | on top of the pane | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. A waiting cloud chat gets one that says what it needs, to answer over there. A card goes when it is answered, closed or over. If the pane was closed, it opens for a card and closes with the last one. Buttons hear a press only after 0.6 seconds, so a new card cannot catch a click meant for something else |
 | Toasts | in the chat | Claude done (after a long turn with one sentence on what came of it), waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
 
 </details>
@@ -152,8 +152,8 @@ claude --plugin-dir .
 ## Limits
 
 - The cache lifetime is inferred: 1 hour on a subscription, 5 minutes on an API key. Mods cannot read the real one.
-- The app shows a mod's toasts only for the chat you have open, so that chat speaks for the others, up to 10 seconds late. A cloud chat knows all your cloud chats and the local ones with Remote Control on; a local chat knows the other local chats of that computer, named by their folder. While no chat is open, or the open one's cloud machine is asleep, nothing is said.
-- Only chats of the same computer can be answered from another one. A cloud chat's machine shares nothing with the others, so its toast says what it waits for and you answer in that chat.
+- The app shows a mod's toasts only for the chat you have open, so that chat speaks for the others, up to 10 seconds late. A cloud chat knows all your cloud chats and the local ones with Remote Control on; a local chat knows the other local chats of that computer, named by their folder. While no chat is open, or the open one's cloud machine is asleep, nothing is said; the next chat you open tells what began to wait in the last 15 minutes. A chat that was running before you installed or updated the mod may still run the old version.
+- Only chats of the same computer can be answered from another one. A cloud chat's machine shares nothing with the others, so its toast and card say what it waits for and you answer in that chat.
 - The reply line is matched to its turn by text: two identical replies show the newer line.
 - Right after `/compact` the context size is Claude Code's local estimate; the next reply brings the exact one.
 - Figures appear after the first reply; the turn history starts over when the mod reloads.

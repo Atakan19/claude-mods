@@ -8,10 +8,11 @@ const chat = (state: 'waiting' | 'done' | 'failed', more = {}) => ({ id: 'x', ti
 const props = { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
 const tab = { plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props } as const
 
-test('a card is for what can be pressed or failed; the toast alone tells the rest', () => {
+test('a card is for what waits or failed; the toast alone tells the rest', () => {
   expect(cardOf(chat('done', { text: 'Fixed it.' }), 1)).toBe(null)
   expect(cardOf(chat('failed'), 1)?.kind).toBe('failed')
   expect(cardOf(chat('waiting'), 1)).toBe(null)
+  expect(cardOf(chat('waiting', { text: 'Approve or deny Bash' }), 1)).toMatchObject({ kind: 'waiting', text: 'Approve or deny Bash' })
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'ls' } }), 1)).toMatchObject({ kind: 'waiting', code: 'ls', askId: 'q' })
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'x'.repeat(900) } }), 1)).toBe(null)
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'question', tool: 'AskUserQuestion', text: 'Tea?', options: ['Yes', 'No'] } }), 1)).toMatchObject({ kind: 'question', options: ['Yes', 'No'] })

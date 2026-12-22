@@ -1,4 +1,4 @@
-import type { EngineInterface } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 import type { Card } from '../types'
 import { oneLine } from './brief'
@@ -21,8 +21,8 @@ const EVERY_MS = 10_000
 // The store is a file of this computer: looked at more often, and for an answer more often still.
 const STORE_MS = 3_000
 const ANSWER_MS = 1_000
-// On coming to a chat, a wait this young was likely missed while switching.
-const FRESH_MS = 20_000
+// On coming to a chat, a wait this young was likely missed: no chat was open, or one that cannot tell.
+const FRESH_MS = 15 * 60_000
 // After this many failures in a row the list is left alone for a while.
 const MAX_FAILS = 3
 const PAUSE_MS = 5 * 60_000
@@ -81,6 +81,26 @@ async function ask($: EngineInterface, tool: string, args: Record<string, unknow
 
 let seen: { list: Map<string, ChatState> | null; store: Map<string, ChatState> | null } = { list: null, store: null }
 let ownId: string | null = null
+// Waits this chat already told of, until they are over: coming back does not tell them twice.
+const told = new Set<string>()
+
+// The page this chat is open on. `surfaces()` alone is no proof: an app that was quit leaves its page in the
+// list for good, and the news went to nobody. Null until a page came or went since the mod loaded.
+let page: string | false | null = null
+async function isOpen($: EngineInterface) {
+  return page === null ? (await $.session.surfaces()).includes('desktop') : page !== false
+}
+export function registerOpen(on: On) {
+  on('session.attach', { surface: 'desktop' }, async ($, e, next) => {
+    page = e.clientId
+    return next(e)
+  })
+  on('session.detach', { surface: 'desktop' }, async ($, e, next) => {
+    // Another page than the last one that came: that one still shows the chat.
+    if (page === null || page === e.clientId) page = false
+    return next(e)
+  })
+}
 let fails = 0
 let pausedUntil = 0
 
@@ -131,8 +151,10 @@ export function cardOf(c: Chat, at: number): Card | null {
   const title = c.title || t().chatUntitled
   const base = { id: cardId(c), at }
   if (c.state === 'failed') return { ...base, kind: 'failed', title: t().chatFailed(title), ...(c.text ? { text: c.text } : {}) }
-  const ask = c.state === 'waiting' ? c.ask : undefined
-  if (!ask) return null
+  if (c.state !== 'waiting') return null
+  const ask = c.ask
+  // A cloud chat cannot be answered from here; its card stays until it was, where a toast is gone in seconds.
+  if (!ask) return c.text ? { ...base, kind: 'waiting', title: t().chatWaits(title), text: c.text } : null
   if (ask.kind === 'question') return ask.options ? { ...base, kind: 'question', title: t().cardAsks(title), text: ask.text, askId: ask.id, options: ask.options } : null
   // A long call is read where it is asked.
   return ask.text.length <= MAX_CODE ? { ...base, kind: 'waiting', title: t().cardWaits(title), text: ask.explain || ask.tool, code: ask.text, askId: ask.id } : null
@@ -154,7 +176,7 @@ async function tell($: EngineInterface, found: Chat[], sounds: boolean, toasts: 
     const say = c.state === 'waiting' ? t().chatWaits : c.state === 'failed' ? t().chatFailed : t().chatDone
     const card = cardOf(c, at)
     // Several at once: a toast each, one sound.
-    alert($, kind, sounds && i === 0, toasts, say(c.title || t().chatUntitled) + (c.text && !card ? `: ${c.text}` : ''))
+    alert($, kind, sounds && i === 0, toasts, say(c.title || t().chatUntitled) + (c.text && !card?.askId && c.state !== 'failed' ? `: ${c.text}` : ''))
     if (card) await showCard($, card)
   }
 }
@@ -172,14 +194,17 @@ async function follow($: EngineInterface, chats: Chat[]) {
 
 async function look($: EngineInterface, source: 'list' | 'store', sounds: boolean, toasts: boolean) {
   // Only the chat that is open speaks for the others.
-  if (!(await $.session.surfaces()).includes('desktop')) {
+  if (!(await isOpen($))) {
     seen = { list: null, store: null }
     return
   }
   const now = await $.clock.now()
   const chats = source === 'list' ? await fromList($, now) : await fromStore($, now)
   if (!chats) return
-  const found = news(seen[source], chats, source === 'list' ? (ownId ?? '') : await $.session.id(), now)
+  const isFirst = seen[source] === null
+  const found = news(seen[source], chats, source === 'list' ? (ownId ?? '') : await $.session.id(), now).filter(c => !isFirst || !told.has(c.id))
+  for (const c of chats) if (c.state !== 'waiting') told.delete(c.id)
+  for (const c of found) if (c.state === 'waiting') told.add(c.id)
   seen[source] = new Map(chats.map(c => [c.id, c.state]))
   await follow($, chats)
   await tell($, found, sounds, toasts)

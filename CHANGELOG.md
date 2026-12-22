@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **tidy** 0.1.0: puts two rules into every session's system prompt. Claude removes the worktrees it made once their work has landed, and offers to archive a finished chat (`archive=auto`: does it without asking).
 
 ### Fixed
+- **cockpit** 0.5.1: news about other chats no longer goes to nobody. After the app was quit once, a chat took itself for open forever and used up the news in the background. Now it notices when it is left, and on coming back tells what began to wait meanwhile. A waiting cloud chat also gets a card that stays until it was answered.
 - **cockpit** 0.3.0: context size and breakdown are counted again right after `/compact`, an automatic compaction, `/clear`, `/resume`, `/rewind` and `/model`; before, the old size stayed until the next reply.
 - **cockpit** 0.3.0: a compaction Claude Code only prepares ahead of time no longer shows up in the history.
 
