@@ -49,7 +49,7 @@ function engine(on: On, files: Map<string, string>, seen: { prompts: string[]; a
   })
 }
 const start = { cwd: '/', surface: 'terminal', isInteractive: true } as const
-const options = { language: 'en', pane: false, sounds: false, toasts: false, otherChats: false } as const
+const options = { language: 'en', pane: false, sounds: false, otherChats: false } as const
 const touch = { tool_name: 'Bash', tool_input: { command: 'touch a.txt', description: 'Make a file' } }
 const setup = (hasDevice = true) => ({ files: new Map<string, string>(hasDevice ? [[`${DIR}/sessions/.keep`, '']] : []), seen: { prompts: [] as string[], aborted: [] as string[] } })
 const rowOf = (files: Map<string, string>) => JSON.parse(files.get(ROW)!)

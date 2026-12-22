@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Session cockpit: a band above the prompt, a detail pane, a line under each reply",
   "author": { "name": "Atakan19" },
   "types": "./types/index.d.ts",
@@ -21,13 +21,9 @@
     "tabHistory": { "type": "boolean", "title": "Pane: History button", "description": "A 🕘 button: a small card with the last turns, and the whole history as a tab", "default": true },
     "replyLine": { "type": "boolean", "title": "Reply line", "description": "Show a line of figures under each reply", "default": true },
     "spinner": { "type": "boolean", "title": "Spinner", "description": "Add the tool count to the working line", "default": true },
-    "sounds": { "type": "boolean", "title": "Sounds", "description": "Play a sound when Claude is done, needs you, or fails", "default": true },
-    "approve": { "type": "boolean", "title": "Permission and question cards", "description": "Answer Claude's permission prompts and questions from a card at the foot of the cockpit pane (desktop app); the app's own dialog stays", "default": true },
-    "cards": { "type": "boolean", "title": "Notice cards", "description": "Answer another chat's permission or question from a card at the foot of the cockpit pane, and go on after a failed turn (desktop app); off, toasts alone tell of them", "default": true },
-    "explain": { "type": "boolean", "title": "Haiku's sentence", "description": "Let Haiku say in one sentence what a call would do and what a long turn came to (a small request each)", "default": true },
-    "otherChats": { "type": "boolean", "title": "Other chats", "description": "In the open chat, say when another one waits for you, is done or failed (desktop app)", "default": true },
-    "deck": { "type": "boolean", "title": "Devices", "description": "Let a Stream Deck or a mouse on this computer show and answer what Claude waits for; works only with their plugin installed", "default": true },
-    "handoffAtK": { "type": "number", "title": "Handoff hint at k tokens", "description": "From this context size (thousands of tokens, 200 = 200k) the band recommends /handoff and one toast says so; nothing runs until you type it. 0 is off", "default": 200, "min": 0, "max": 1000 },
-    "toasts": { "type": "boolean", "title": "Toasts", "description": "Say when Claude is done, needs you or fails; warn before the cache lapses and at 90% of the 5h limit", "default": true }
+    "sounds": { "type": "boolean", "title": "Sounds", "description": "Play a sound when Claude is done or a turn fails", "default": true },
+    "otherChats": { "type": "boolean", "title": "Other chats", "description": "Play the sound in the open chat when another cloud chat is done (desktop app)", "default": true },
+    "deck": { "type": "boolean", "title": "Stream Deck", "description": "Lets the Claude plugin for the Stream Deck show and answer what Claude waits for; does nothing until that is set up", "default": true },
+    "handoffAtK": { "type": "number", "title": "Handoff hint at k tokens", "description": "From this context size (thousands of tokens, 200 = 200k) the band recommends /handoff; nothing runs until you type it. 0 is off", "default": 200, "min": 0, "max": 1000 }
   }
 }

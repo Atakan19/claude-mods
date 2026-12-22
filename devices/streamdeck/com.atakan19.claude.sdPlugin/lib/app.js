@@ -12,17 +12,17 @@ const DEVICE_TYPE = 0
 const ARM_MS = 600
 const HOLD_MS = 500
 const LOST_MS = 5_000
+const LOST_CLOUD_MS = 12_000
 // Claude often asks again right after an answer: the profile stays that long.
 const RETURN_MS = 2_500
 
-export function createApp({ emit, uuid, lang, look, order, config, helper, now = Date.now }) {
+export function createApp({ emit, uuid, lang, look, order, config, helper, cloud = () => null, now = Date.now }) {
   const w = words(lang)
   const keys = new Map()
   const badges = new Set()
   const decks = new Map()
   let view = freshView()
   let chats = []
-  let appButtons = []
   let shown = { screen: '', keys: [] }
   let since = 0
   let known = null
@@ -38,12 +38,12 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, now =
   }
 
   function render() {
-    const next = draw({ chats, view, w, prompts: config().prompts, hasWindow: helper.hasWindow(), appButtons })
+    const next = draw({ chats, view, w, prompts: config().prompts, hasWindow: helper.hasWindow(), cloud: cloud() })
     if (next.screen !== shown.screen) since = now()
     shown = next
     for (const [context, c] of keys) paint(context, shown.keys[index(c)]?.image ?? '')
     if (badges.size > 0) {
-      const badge = statusKey({ chats, view, w, appButtons, isLit: Math.floor(now() / 600) % 2 === 0 })
+      const badge = statusKey({ chats, view, w, isLit: Math.floor(now() / 600) % 2 === 0 })
       for (const context of badges) paint(context, badge)
     }
   }
@@ -85,11 +85,11 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, now =
 
   function tick() {
     chats = look()
-    const pending = pendingOf(chats, view, appButtons)
+    const pending = pendingOf(chats, view)
     if (view.sent) {
-      const isThere = pending.some(p => p.id === view.sent.id)
-      if (!isThere) view = { ...view, sent: null }
-      else if (!view.sent.isLost && now() - view.sent.at > LOST_MS) view = { ...view, sent: { ...view.sent, isLost: true }, picks: [], step: 0, chosen: [] }
+      const item = pending.find(p => p.id === view.sent.id)
+      if (!item) view = { ...view, sent: null }
+      else if (!view.sent.isLost && now() - view.sent.at > (item.chat.cloud ? LOST_CLOUD_MS : LOST_MS)) view = { ...view, sent: { ...view.sent, isLost: true }, picks: [], step: 0, chosen: [] }
     }
     focus(currentOf(pending, view)?.id ?? null)
     follow(pending)
@@ -108,6 +108,7 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, now =
 
   const DO = {
     page: () => (view = { ...view, page: view.page + 1 }),
+    chats: () => (view = { ...view, chatPage: view.chatPage + 1 }),
     options: () => (view = { ...view, optionPage: view.optionPage + 1 }),
     answer: a => {
       order(a.chat, { askId: a.id, value: a.value })
@@ -127,16 +128,12 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, now =
     target: a => (view = { ...view, target: a.chat }),
     dismiss: a => view.dismissed.add(a.id),
     next: () => {
-      const pending = pendingOf(chats, view, appButtons)
+      const pending = pendingOf(chats, view)
       const at = pending.findIndex(p => p.id === view.focus)
       focus(pending[(at + 1) % pending.length]?.id ?? null)
     },
     leave: (_, device) => leave(device),
     app: () => helper.show(),
-    click: a => {
-      helper.click(a.label)
-      view.dismissed.add(a.id)
-    },
     window: a => helper.window(a.command),
   }
 
@@ -203,10 +200,6 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, now =
       for (const d of info.devices ?? []) decks.set(d.id, { type: d.type, isOurs: false })
     },
     onMessage: m => ON[m.event]?.(m),
-    onAppButtons: list => {
-      appButtons = list
-      tick()
-    },
     tick,
     size: COLUMNS * ROWS,
   }

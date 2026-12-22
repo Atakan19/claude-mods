@@ -40,8 +40,8 @@ Rings for context, 5h and 7d, your git branch, and tabs for the session tree, ag
 **🧾 Reply line** under each reply<br>
 Duration, tool calls, context added, cache hit rate.
 
-**🔔 Sounds and toasts**<br>
-When Claude is done, needs you or fails. In the desktop app you can allow or deny a permission right beside the chat.
+**🔔 A sound when it is done**<br>
+Also for your other cloud chats while one is open in the desktop app. No pop-ups.
 
 **🧩 Every part switchable**<br>
 Grey while all is well, yellow or red only when something needs attention. Keep only what you want.
@@ -61,7 +61,7 @@ Grey while all is well, yellow or red only when something needs attention. Keep 
 </tr>
 <tr>
 <td width="50%"><img src="plugins/cockpit/assets/gallery-session.png" alt="The session tree with tasks and background agents"></td>
-<td width="50%"><img src="plugins/cockpit/assets/gallery-toast.png" alt="The reply line under a reply and the toast when Claude is done"></td>
+<td width="50%"><img src="plugins/cockpit/assets/gallery-reply.png" alt="The reply line under a reply"></td>
 </tr>
 </table>
 
@@ -83,9 +83,9 @@ A small mod without any UI. It gives Claude the same house rules in every sessio
 claude plugin install tidy --marketplace Atakan19/claude-mods
 ```
 
-## Also here: Stream Deck and MX Master 4
+## Also here: Stream Deck
 
-Two plugins that bring Claude's permissions, questions and suggested answers onto the keys of a Stream Deck and into the Actions Ring of an MX Master 4, on Windows. They work together with cockpit. See [devices](devices).
+A plugin that brings Claude's permissions, questions and suggested answers onto the keys of a Stream Deck, on Windows, for chats on your computer and in the cloud. It works together with cockpit. See [devices](devices).
 
 ## Compatibility
 

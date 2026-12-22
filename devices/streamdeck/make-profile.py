@@ -10,7 +10,7 @@ profile, page, default = make("profile"), make("page"), make("default")
 def key(place):
     return {
         "ActionID": make(place), "LinkedTitle": True, "Name": "Claude key",
-        "Plugin": {"Name": "Claude", "UUID": "com.atakan19.claude", "Version": "0.1.0.0"},
+        "Plugin": {"Name": "Claude", "UUID": "com.atakan19.claude", "Version": "0.2.0.0"},
         "Resources": None, "Settings": {}, "State": 0, "States": [{}], "UUID": "com.atakan19.claude.key",
     }
 

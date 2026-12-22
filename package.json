@@ -12,6 +12,6 @@
   "scripts": {
     "validate": "claude plugin validate . && claude plugin validate plugins/cockpit && claude plugin validate plugins/tidy",
     "test": "claude plugin test plugins/cockpit && claude plugin test plugins/tidy",
-    "test:devices": "node --test devices/streamdeck/tests/*.test.mjs && dotnet run --project devices/logi/tests"
+    "test:devices": "node --test devices/streamdeck/tests/*.test.mjs"
   }
 }

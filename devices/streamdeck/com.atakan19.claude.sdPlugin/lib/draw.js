@@ -101,54 +101,25 @@ export function gauge(rows) {
   return svg(`<rect width="${SIZE}" height="${SIZE}" fill="${C.bg}"/>${bars.join('')}`)
 }
 
-// A text over a whole row of keys. A word stays on one key, since the gap between two would cut it; a line
-// goes on from key to key, then the next one begins at the left again.
-export function strip(text, columns, look = {}) {
-  // As large as leaves every word whole and all on one page; the smallest cuts words and goes over several.
-  const sizes = look.isMono ? [24, 20] : [30, 26, 23]
-  for (const size of sizes) {
-    const isWhole = clean(text).split(/\s+/).every(word => width(word, size, look.isMono) <= SIZE - 2 * PAD)
-    if (size !== sizes.at(-1) && !isWhole) continue
-    const drawn = stripAt(text, columns, size, look)
-    if (drawn.pages === 1 || size === sizes.at(-1)) return drawn
-  }
-}
-function stripAt(text, columns, size, { isMono = false, page = 0, bg = C.bg, color = C.text }) {
-  const PITCH = Math.round(size * 1.38)
-  const ROWS = Math.floor(136 / PITCH)
+// A text over a row of keys, each read from top to bottom like the panels of a comic; what does not fit goes
+// over several pages. As large as fits on one page, or as leaves words whole.
+export function strip(text, columns, { isMono = false, page = 0, bg = C.bg, color = C.text } = {}) {
   const max = SIZE - 2 * PAD
-  const fits = s => width(s, size, isMono) <= max
-  const lines = []
-  for (const row of clean(text).replace(/\t/g, '  ').split('\n')) {
-    let cells = ['']
-    const next = () => {
-      if (cells.length === columns) {
-        lines.push(cells)
-        cells = ['']
-      } else cells.push('')
-    }
-    for (const word of row.split(/\s+/).filter(Boolean)) {
-      const last = cells.at(-1)
-      if (last === '') cells[cells.length - 1] = ''
-      if (last !== '' && fits(`${last} ${word}`)) {
-        cells[cells.length - 1] = `${last} ${word}`
-        continue
-      }
-      if (last !== '') next()
-      for (const [i, part] of chop(word, fits).entries()) {
-        if (i > 0) next()
-        cells[cells.length - 1] = part
-      }
-    }
-    if (cells[0] !== '') lines.push(cells)
+  const sizes = isMono ? [24, 20] : [30, 26, 23]
+  const isWhole = size => clean(text).split(/\s+/).every(word => width(word, size, isMono) <= max)
+  const layOut = size => {
+    const pitch = Math.round(size * 1.32)
+    const perKey = Math.floor(136 / pitch)
+    const lines = wrap(text, size, max, isMono)
+    return { size, pitch, perKey, lines, pages: Math.max(1, Math.ceil(lines.length / (perKey * columns))) }
   }
-  const pages = Math.max(1, Math.ceil(lines.length / ROWS))
-  const at = page % pages
-  const shown = lines.slice(at * ROWS, (at + 1) * ROWS)
-  const top = (SIZE - shown.length * PITCH) / 2 + size
+  const { size, pitch, perKey, lines, pages } = sizes.map(layOut).find(l => l.pages === 1 && isWhole(l.size)) ?? layOut(sizes.at(-1))
+  const from = (page % pages) * perKey * columns
+  const top = (SIZE - perKey * pitch) / 2 + size
   const keys = Array.from({ length: columns }, (_, c) => {
-    let body = `<rect width="${SIZE}" height="${SIZE}" fill="${bg}"/>${shown.map((cells, i) => (cells[c] ? line(cells[c], PAD, top + i * PITCH, size, color, { font: isMono ? MONO : SANS }) : '')).join('')}`
-    if (pages > 1 && c === columns - 1) body += `<rect x="86" y="112" width="58" height="32" rx="8" fill="${C.coral}"/>${line(`${at + 1}/${pages}`, 115, 135, 21, '#fff', { anchor: 'middle', weight: 700 })}`
+    const own = lines.slice(from + c * perKey, from + (c + 1) * perKey)
+    let body = `<rect width="${SIZE}" height="${SIZE}" fill="${bg}"/>${own.map((l, i) => line(l, PAD, top + i * pitch, size, color, { font: isMono ? MONO : SANS })).join('')}`
+    if (pages > 1 && c === columns - 1) body += `<rect x="86" y="112" width="58" height="32" rx="8" fill="${C.coral}"/>${line(`${(page % pages) + 1}/${pages}`, 115, 135, 21, '#fff', { anchor: 'middle', weight: 700 })}`
     return svg(body)
   })
   return { keys, pages }

@@ -1,6 +1,5 @@
-// The way into the Claude window, on Windows: `claude-window.exe` beside this plugin sees and presses the buttons
-// of a permission dialog, which reaches cloud chats too; dictation and moving between chats are taken by the
-// person's own claude-ui helper over its pipe, where it runs.
+// The way into the Claude window, on Windows: `claude-window.exe` beside this plugin brings it to the front;
+// dictation and moving between chats are taken by the person's own claude-ui helper over its pipe, where it runs.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -11,7 +10,7 @@ const PIPE = '\\\\.\\pipe\\claude-ui'
 
 // Run from a copy outside the plugin: the app deletes the plugin's folder the moment it ended it for an update, and
 // fails on a program that still runs in there.
-export function startHelper(exe, dir, onButtons) {
+export function startHelper(exe, dir) {
   let child = null
   let hasPipe = false
   let isOver = false
@@ -27,32 +26,19 @@ export function startHelper(exe, dir, onButtons) {
       setTimeout(open, 1_000).unref()
       return
     }
-    child = spawn(copy, [], { cwd: os.homedir(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
-    let rest = ''
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', text => {
-      const lines = (rest + text).split('\n')
-      rest = lines.pop()
-      for (const line of lines) {
-        try {
-          const list = JSON.parse(line)
-          if (Array.isArray(list)) onButtons(list.filter(b => typeof b === 'string').slice(0, 9))
-        } catch {}
-      }
-    })
+    child = spawn(copy, [], { cwd: os.homedir(), stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
     child.stdin.on('error', () => {})
     child.on('error', () => {})
     child.on('exit', () => {
       child = null
-      onButtons([])
       setTimeout(open, 10_000).unref()
     })
   }
   open()
 
-  const say = line => {
+  const show = () => {
     if (!child) throw new Error('no helper')
-    child.stdin.write(`${line.replace(/[\r\n]/g, ' ')}\n`)
+    child.stdin.write('show\n')
   }
   function checkPipe() {
     if (isWindows) hasPipe = fs.existsSync(PIPE)
@@ -63,10 +49,9 @@ export function startHelper(exe, dir, onButtons) {
 
   return {
     hasWindow: () => hasPipe,
-    show: () => say('show'),
-    click: label => say(`click ${label}`),
+    show,
     window: command => {
-      if (child) say('show')
+      if (child) show()
       const pipe = net.connect(PIPE, () => pipe.end(`${command}\n`))
       pipe.on('error', () => {})
       pipe.resume()

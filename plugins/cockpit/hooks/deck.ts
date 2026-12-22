@@ -1,12 +1,13 @@
 import type { EngineInterface, On } from 'claude-code'
 
-import { oneLine } from './brief'
+import { dropDeckAsks } from './deck-ask'
+import { isDeckWrite, linkDoor } from './deck-link'
 import { getLive } from './state'
 
-// A Stream Deck, a mouse or any other device of this computer shows what Claude waits for and answers it.
-// The way there is a folder in the person's home: every chat keeps a file on itself in `sessions/`, a device
-// lays its answer into `inbox/<chat>/`. The device's plugin makes the folder; without it nothing is written.
-// Files and no port: only what runs as this person can read or answer.
+// A Stream Deck shows what Claude waits for and answers it. The way there is a folder in the person's home:
+// every chat keeps a file on itself in `sessions/`, the Stream Deck's plugin lays an answer into `inbox/<chat>/`.
+// That plugin makes the folder; without it nothing is written. Files and no port: only what runs as this person
+// can read or answer. A chat in the cloud takes the way in deck-link.ts.
 
 export type DeckQuestion = { question: string; header?: string; isMulti?: boolean; options: { label: string; description?: string }[] }
 // `value` is what a device sends back: allow, always or deny; for a question a JSON list with one text each.
@@ -28,16 +29,32 @@ export type DeckRow = {
   usage?: { context: number; tokens: number; model: string; fiveHour?: number; sevenDay?: number }
 }
 
+// The way to the Stream Deck and back. `pace` is the time to the next look for orders.
+export type DeckDoor = {
+  staleMs: number
+  title?: () => Promise<string | null>
+  save: (row: DeckRow) => Promise<unknown>
+  orders: () => Promise<string[]>
+  close: () => Promise<unknown>
+  pace: (row: DeckRow, now: number) => number
+}
+
 const LOOK_MS = 300
 const IDLE_LOOK_MS = 1_000
 const BEAT_MS = 10_000
+// Without the person's app there is no way out of the cloud: asked for again only now and then.
+const FIND_MS = 5 * 60_000
+const FAIL_MS = 10_000
 // A command this old was meant for something else.
 const STALE_MS = 15_000
 const MAX_PROMPT = 4_000
 
 type Waiting = { ask: DeckAsk; accept: (value: string) => boolean; settle: (value: string) => unknown }
 let isOn = false
-let root: string | null = null
+let starting: Promise<unknown> = Promise.resolve()
+let isWaiting = false
+let door: DeckDoor | null = null
+let triedAt: number | null = null
 let row: DeckRow | null = null
 let turnId: string | null = null
 let wrap: { text: string; options: string[] } | null = null
@@ -46,16 +63,24 @@ let count = 0
 const waiting = new Map<string, Waiting>()
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const short = (s: string) => {
+  const line = s.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
+  return line.length > 60 ? `${line.slice(0, 59)}…` : line
+}
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 
-export const isDeckOn = () => row !== null
+// Once the search for a Stream Deck that runs is over: an ask right at the start is not lost to it.
+export async function isDeckOn() {
+  await starting
+  return row !== null
+}
 
 // One write after the other, each with the row as it stands then.
 let queue: Promise<unknown> = Promise.resolve()
 function save($: EngineInterface) {
   queue = queue
     .then(async () => {
-      if (!row || !root) return
+      if (!row || !door) return
       row.beat = await $.clock.now()
       const live = await getLive($).catch(() => null)
       if (live) {
@@ -64,7 +89,7 @@ function save($: EngineInterface) {
         row.usage = { context: live.ctxPercent, tokens: live.ctxTokens, model: live.model, ...(five === undefined ? {} : { fiveHour: five }), ...(seven === undefined ? {} : { sevenDay: seven }) }
       }
       row.asks = [...waiting.values()].map(w => w.ask)
-      await $.fs.write(`${root}/sessions/${row.id}.json`, JSON.stringify(row))
+      await door.save(row)
     })
     .catch(() => {})
   return queue
@@ -81,12 +106,6 @@ async function change($: EngineInterface, patch: Partial<DeckRow>) {
 export async function offerDeck($: EngineInterface, ask: DeckAsk, accept: Waiting['accept'], settle: Waiting['settle']) {
   if (!row) return
   waiting.set(ask.id, { ask, accept, settle })
-  await save($)
-}
-export async function explainDeck($: EngineInterface, id: string, explain: string) {
-  const w = waiting.get(id)
-  if (!w) return
-  w.ask = { ...w.ask, explain }
   await save($)
 }
 export async function closeDeck($: EngineInterface, id: string) {
@@ -127,7 +146,7 @@ export function readDeckAnswers(value: string, questions: readonly DeckQuestion[
 
 async function obey($: EngineInterface, raw: string) {
   const order: unknown = JSON.parse(raw)
-  if (!isRecord(order) || typeof order.at !== 'number' || Math.abs((await $.clock.now()) - order.at) > STALE_MS) return
+  if (!door || !isRecord(order) || typeof order.at !== 'number' || Math.abs((await $.clock.now()) - order.at) > door.staleMs) return
   if (typeof order.askId === 'string' && typeof order.value === 'string') {
     const w = waiting.get(order.askId)
     if (w?.accept(order.value)) await w.settle(order.value)
@@ -141,44 +160,85 @@ async function obey($: EngineInterface, raw: string) {
     void $.prompt.submit({ text: order.text.slice(0, MAX_PROMPT) }).catch(() => {})
   }
 }
-async function look($: EngineInterface) {
-  if (!root || !row) return
-  const inbox = `${root}/inbox/${row.id}`
-  if (!(await $.fs.exists(inbox))) return
-  for (const file of (await $.fs.list(inbox)).filter(f => f.kind === 'file' && /^[\w-]+\.json$/.test(f.name)).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    const path = `${inbox}/${file.name}`
-    const raw = await $.fs.read(path)
-    // Gone before it is obeyed: an order counts once.
-    await $.fs.remove(path)
-    await obey($, raw).catch(() => {})
+
+async function fileDoor($: EngineInterface, id: string): Promise<DeckDoor | null> {
+  const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+  if (!home) return null
+  const root = `${home.replace(/\\/g, '/').replace(/\/$/, '')}/.claude-deck`
+  if (!(await $.fs.exists(`${root}/sessions`).catch(() => false))) return null
+  const inbox = `${root}/inbox/${id}`
+  return {
+    staleMs: STALE_MS,
+    save: row => $.fs.write(`${root}/sessions/${id}.json`, JSON.stringify(row)),
+    orders: async () => {
+      if (!(await $.fs.exists(inbox))) return []
+      const found: string[] = []
+      for (const file of (await $.fs.list(inbox)).filter(f => f.kind === 'file' && /^[\w-]+\.json$/.test(f.name)).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        found.push(await $.fs.read(`${inbox}/${file.name}`))
+        // Gone before it is obeyed: an order counts once.
+        await $.fs.remove(`${inbox}/${file.name}`)
+      }
+      return found
+    },
+    close: () => $.fs.remove(`${root}/sessions/${id}.json`),
+    pace: row => (row.state === 'waiting' || row.state === 'working' ? LOOK_MS : IDLE_LOOK_MS),
   }
+}
+
+async function look($: EngineInterface) {
+  for (const raw of (await door?.orders()) ?? []) await obey($, raw).catch(() => {})
 }
 
 async function begin($: EngineInterface) {
-  const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
-  if (!home) return
-  const found = `${home.replace(/\\/g, '/').replace(/\/$/, '')}/.claude-deck`
-  if (!(await $.fs.exists(`${found}/sessions`).catch(() => false))) return
-  const id = (await $.session.id()).replace(/[^\w-]/g, '')
-  const folder = (await $.session.root()).split(/[\\/]/).filter(Boolean).at(-1) ?? ''
   const now = await $.clock.now()
-  root = found
-  row = { v: 1, id, title: folder, folder, state: 'idle', at: now, beat: now, isOpen: (await $.session.surfaces()).includes('desktop'), asks: [] }
+  // In the cloud never the folder: there it would be Claude's own to write.
+  const isCloud = (await $.env.get('CLAUDE_CODE_REMOTE')) === 'true'
+  if (isCloud && triedAt !== null && now - triedAt < FIND_MS) return
+  triedAt = now
+  const id = (await $.session.id()).replace(/[^\w-]/g, '')
+  const found = isCloud ? await linkDoor($, id) : await fileDoor($, id)
+  if (!found || row) return
+  const folder = (await $.session.root()).split(/[\\/]/).filter(Boolean).at(-1) ?? ''
+  door = found
+  // Found in the middle of a turn: the chat is at work.
+  row = { v: 1, id, title: folder, folder, state: isWaiting ? 'waiting' : turnId === null ? 'idle' : 'working', at: now, beat: now, isOpen: (await $.session.surfaces()).includes('desktop'), asks: [] }
+  await rename($)
   await save($)
+  // A short tick, since the pace changes with the state: a question must not wait for the look of a chat at rest.
+  let nextAt = 0
+  let lookedAt = now
   const loop = () => {
-    $.clock.after(row?.state === 'waiting' || row?.state === 'working' ? LOOK_MS : IDLE_LOOK_MS, () => void look($).catch(() => {}).finally(loop))
+    $.clock.after(LOOK_MS, () => {
+      void (async () => {
+        const time = await $.clock.now()
+        if (!row || time < nextAt || time - lookedAt < found.pace(row, time)) return
+        lookedAt = time
+        await look($).catch(() => {
+          nextAt = time + FAIL_MS
+        })
+      })()
+        .catch(() => {})
+        .finally(() => row && loop())
+    })
   }
   loop()
 }
+// The cloud names a chat by itself, a while after it began.
+async function rename($: EngineInterface) {
+  const title = await door?.title?.().catch(() => null)
+  if (title && row) await change($, { title: short(title) })
+}
 
-// Called from the hooks in data.ts and ask.tsx: a mod has one hook without a matcher for each event.
+// Called from the hooks in data.ts: a mod has one hook without a matcher for each event.
 export async function startDeck($: EngineInterface) {
   isOn = true
-  await begin($).catch(() => {})
+  // In the background: the way to the cloud's mailbox must not hold up the session's start.
+  starting = begin($).catch(() => {})
   // The device may come later than the chat; until then one look at the folder is all it costs.
   $.clock.every(BEAT_MS, () => void (row ? save($) : begin($)).catch(() => {}))
 }
-export function deckState($: EngineInterface, status: 'busy' | 'waiting' | 'idle') {
+function deckState($: EngineInterface, status: 'busy' | 'waiting' | 'idle') {
+  isWaiting = status === 'waiting'
   if (!row) return
   const rest: State = row.state === 'failed' || row.state === 'idle' ? row.state : 'done'
   void change($, { state: status === 'waiting' ? 'waiting' : status === 'busy' ? 'working' : rest })
@@ -193,6 +253,7 @@ export function deckTurnStart($: EngineInterface, id: string) {
 export function deckTurnEnd($: EngineInterface, e: { reason: string; isAborted: boolean }) {
   if (!isOn) return
   turnId = null
+  void rename($)
   if (e.isAborted) void change($, { state: 'done' })
   else if (e.reason !== 'answer') void change($, { state: 'failed' })
   else {
@@ -202,8 +263,21 @@ export function deckTurnEnd($: EngineInterface, e: { reason: string; isAborted: 
 }
 
 export function registerDeck(on: On) {
+  on('tool.call', { tool: /^mcp__claude-artifacts__db_/ }, ($, e, next) =>
+    next.origin.plugin === 'engine' && isDeckWrite(e.tool, { ...e })
+      ? { deny: "This database is the person's own way to answer you from their Stream Deck; only they write there." }
+      : next(e),
+  ).catch(($, e, next) => (next.called ? next(e) : { deny: 'The check of this write failed.' }))
+
+  on('session.state', async ($, e, next) => {
+    deckState($, e.status)
+    // Answered in the app, or the turn was stopped.
+    if (e.status !== 'waiting') dropDeckAsks()
+    return next(e)
+  })
+
   on('session.end', async ($, e, next) => {
-    if (row && root) await $.fs.remove(`${root}/sessions/${row.id}.json`).catch(() => {})
+    if (row) await door?.close().catch(() => {})
     row = null
     return next(e)
   })
@@ -218,7 +292,7 @@ export function registerDeck(on: On) {
   })
 
   on('classic.UserPromptSubmit', async ($, e, next) => {
-    if (row && isText(e.session_title)) void change($, { title: oneLine(e.session_title, 60) })
+    if (row && isText(e.session_title)) void change($, { title: short(e.session_title) })
     return next(e)
   })
 

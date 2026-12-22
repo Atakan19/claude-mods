@@ -4,9 +4,9 @@ House rules for every Claude Code session:
 
 - **Working on its own:** Claude carries a task to its end instead of asking about every next step. It still asks for real decisions and before anything hard to undo (data, money, publishing, access).
 - **Worktrees:** once the work in a worktree has landed, Claude removes the worktree and its local branch.
-- **Chats:** once a chat is finished, Claude offers to archive it. Chats it started itself are archived when they are done.
+- **Chats:** once a chat is finished, Claude offers to archive it. Chats it started itself are archived when they are done, so those do not ask.
 - **Pull requests:** Claude opens one for finished work, watches it, fixes failing checks, conflicts and review comments, and **merges it once everything is green**. Where no check runs for a change, it runs the project's own tests first. It asks when the merge itself sets off something hard to undo. With `merge=ask` merging always takes your word.
-- **Your computer:** a cloud session asks to use your computer only when you want something done there or the task cannot be finished without it, not for an extra check. You confirm each request in the app, once per session; no setting skips that dialog. With `computer=false` this rule is gone. This needs "Let cloud sessions use this computer" in the desktop app's Remote Control settings.
+- **Your computer:** a cloud session asks to use your computer only when you want something done there or the task cannot be finished without it, not for an extra check. You confirm each request in the app, once per session; no setting skips that dialog. A chat that runs other chats leaves that work to a separate chat, because once it is connected to your computer, messages from the others can need your approval. It keeps PowerShell commands there short and plain, because Claude Code always asks about one it cannot fully check. With `computer=false` this rule is gone. This needs "Let cloud sessions use this computer" in the desktop app's Remote Control settings.
 
 A project's own instructions win where they are more specific.
 

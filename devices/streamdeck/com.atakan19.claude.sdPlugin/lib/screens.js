@@ -9,16 +9,15 @@ const choice = (label, look = {}) => key(label.replace(HINT, ''), { ...look, ...
 const nothing = () => ({ image: blank() })
 const RANK = { waiting: 0, working: 1, failed: 2, done: 3, idle: 4 }
 
-export const freshView = () => ({ dismissed: new Set(), focus: null, target: null, page: 0, picks: [], step: 0, chosen: [], optionPage: 0, sent: null })
+export const freshView = () => ({ dismissed: new Set(), focus: null, target: null, page: 0, picks: [], step: 0, chosen: [], optionPage: 0, chatPage: 0, sent: null })
 
-// Everything that waits for the person, the oldest first; the app's own dialog last, it may be one of these.
-export function pendingOf(chats, view, appButtons = []) {
+// Everything that waits for the person, the oldest first.
+export function pendingOf(chats, view) {
   const byAge = [...chats].sort((a, b) => a.at - b.at)
   const asks = byAge.flatMap(chat => chat.asks.map(ask => ({ id: ask.id, kind: ask.kind, chat, ask })))
   const inApp = byAge.filter(c => c.state === 'waiting' && c.asks.length === 0).map(chat => ({ id: `app-${chat.id}-${chat.at}`, kind: 'app', chat }))
   const replies = byAge.filter(c => c.reply && c.reply.text && c.state === 'done').map(chat => ({ id: chat.reply.id + chat.id, kind: 'reply', chat, reply: chat.reply }))
-  const seen = appButtons.length > 0 && asks.length === 0 ? [{ id: `seen-${appButtons.join('|')}`, kind: 'seen', buttons: appButtons }] : []
-  return [...asks, ...seen, ...(seen.length > 0 ? [] : inApp), ...replies].filter(p => !view.dismissed.has(p.id))
+  return [...asks, ...inApp, ...replies].filter(p => !view.dismissed.has(p.id))
 }
 export const currentOf = (pending, view) => pending.find(p => p.id === view.focus) ?? pending[0] ?? null
 
@@ -29,6 +28,12 @@ export function targetOf(chats, view) {
 
 const lay = (rows, screen) => ({ screen, keys: rows.flat().map(k => k ?? nothing()) })
 const pad = keys => Array.from({ length: COLUMNS }, (_, i) => keys[i] ?? null)
+// Whose words these are, on a key of its own, and the words on the four beside it.
+const said = (chat, text, look, turn) => {
+  const words = strip(text, COLUMNS - 1, look)
+  const action = turn || words.pages > 1 ? { do: 'page' } : undefined
+  return { pages: words.pages, keys: [{ image: key(chat.title, { dot: C.wait, bg: C.bg }), action }, ...row(words.keys, action)] }
+}
 const row = (images, action) => images.map(image => ({ image, action }))
 
 function status(view, item, w, action, label, look) {
@@ -38,15 +43,14 @@ function status(view, item, w, action, label, look) {
 
 function permission(item, view, w, rest) {
   const { chat, ask } = item
-  const who = ask.by ? `${chat.title} · ${ask.by}` : chat.title
-  const top = strip(ask.explain ? `${who}: ${ask.explain}` : w.wants(who, ask.tool), COLUMNS, { page: view.page })
   const code = strip(ask.text, COLUMNS, { isMono: true, page: view.page, bg: C.card })
-  const turn = Math.max(top.pages, code.pages) > 1 ? { do: 'page' } : undefined
+  const turn = code.pages > 1 ? { do: 'page' } : undefined
+  const top = said(chat, `${ask.by ? `${ask.by}: ` : ''}${ask.explain ?? w.wants(ask.tool)}`, { page: view.page }, turn)
   const send = value => ({ do: 'answer', chat: chat.id, id: item.id, value })
   return lay(
     [
-      row(top.keys, turn),
-      row(code.keys, turn),
+      top.keys,
+      row(code.keys, turn ?? (top.pages > 1 ? { do: 'page' } : undefined)),
       [
         status(view, item, w, send('deny'), w.deny, { icon: 'cross', bg: C.deny }),
         ask.canAlways ? { image: key(w.always, {}), action: send('always') } : null,
@@ -74,10 +78,10 @@ function question(item, view, w, rest) {
   const { chat, ask } = item
   const step = Math.min(view.step, ask.questions.length - 1)
   const q = ask.questions[step]
-  const count = ask.questions.length > 1 ? ` (${step + 1}/${ask.questions.length})` : ''
+  const count = ask.questions.length > 1 ? `${step + 1}/${ask.questions.length} ` : ''
   const held = view.held !== undefined ? q.options[view.held] : undefined
-  const text = held ? `${held.label}: ${held.description ?? ''}` : `${chat.title}${count}: ${q.question}${q.isMulti ? ` (${w.several})` : ''}`
-  const top = strip(text, COLUMNS, { page: view.page, ...(held ? { bg: C.card } : {}) })
+  const text = held ? `${held.label}: ${held.description ?? ''}` : `${count}${q.question}${q.isMulti ? ` (${w.several})` : ''}`
+  const top = said(chat, text, { page: view.page, ...(held ? { bg: C.card } : {}) })
   const isSent = view.sent?.id === item.id && !view.sent.isLost
   const make = (o, i) => ({
     image: choice(o.label, { isOn: view.chosen.includes(o.label), bg: isSent ? C.bg : C.card }),
@@ -85,7 +89,7 @@ function question(item, view, w, rest) {
   })
   return lay(
     [
-      row(top.keys, top.pages > 1 ? { do: 'page' } : undefined),
+      top.keys,
       optionKeys(q.options, view, w, make),
       [
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
@@ -101,12 +105,12 @@ function question(item, view, w, rest) {
 
 function reply(item, view, w, rest) {
   const { chat, reply } = item
-  const top = strip(`${chat.title}: ${reply.text}`, COLUMNS, { page: view.page })
+  const top = said(chat, reply.text, { page: view.page })
   const isSent = view.sent?.id === item.id && !view.sent.isLost
   const make = o => ({ image: choice(o, { bg: isSent ? C.bg : C.card }), ...(isSent ? {} : { action: { do: 'prompt', chat: chat.id, text: o, replyId: reply.id, id: item.id } }) })
   return lay(
     [
-      row(top.keys, top.pages > 1 ? { do: 'page' } : undefined),
+      top.keys,
       optionKeys(reply.options, view, w, make),
       [
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
@@ -120,14 +124,13 @@ function reply(item, view, w, rest) {
   )
 }
 
-// Asked in the app's own dialog alone: here is the way there, and its buttons where the window shows them.
+// Asked in the app's own dialog alone: here is the way there.
 function app(item, view, w, rest) {
-  const top = strip(item.kind === 'seen' ? w.seen : w.inApp(item.chat.title), COLUMNS, { page: view.page })
-  const make = label => ({ image: key(label, { bg: /^(deny|reject|don.t|no\b|ablehnen|nein|nicht)/i.test(label) ? C.deny : C.card }), action: { do: 'click', id: item.id, label } })
+  const top = said(item.chat, w.inApp, { page: view.page })
   return lay(
     [
-      row(top.keys, top.pages > 1 ? { do: 'page' } : undefined),
-      item.kind === 'seen' ? optionKeys(item.buttons, view, w, make) : pad([]),
+      top.keys,
+      pad([]),
       [rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } }, null, null, { image: key(w.app, { icon: 'window', bg: C.coral }), action: { do: 'app' } }, null],
     ],
     item.id,
@@ -135,12 +138,18 @@ function app(item, view, w, rest) {
 }
 
 const LOOK = { waiting: C.wait, working: C.work, failed: C.failed, done: C.done, idle: C.line }
-function home(chats, view, w, { prompts, hasWindow }) {
+function home(chats, view, w, { prompts, hasWindow, cloud }) {
   const target = targetOf(chats, view)
   // The tiles keep their places while states change, except that whoever waits comes first.
-  const shown = [...chats].sort((a, b) => Number(RANK[a.state] !== 0) - Number(RANK[b.state] !== 0) || Number(b.isOpen) - Number(a.isOpen) || (a.id < b.id ? -1 : 1)).slice(0, COLUMNS - 1)
-  const said = { waiting: w.waiting, working: w.working, failed: w.failed, done: w.finished, idle: w.idle }
-  const tiles = shown.map(c => ({ image: key(c.title, { dot: LOOK[c.state], note: said[c.state], isOn: c.id === target?.id }), action: { do: 'target', chat: c.id } }))
+  const all = [...chats].sort((a, b) => Number(RANK[a.state] !== 0) - Number(RANK[b.state] !== 0) || Number(b.isOpen) - Number(a.isOpen) || (a.id < b.id ? -1 : 1))
+  // Four fit beside the gauge; past that, three and a key for the rest.
+  const per = all.length > COLUMNS - 1 ? COLUMNS - 2 : COLUMNS - 1
+  const pages = Math.max(1, Math.ceil(all.length / per))
+  const at = view.chatPage % pages
+  const shown = all.slice(at * per, (at + 1) * per)
+  const label = { waiting: w.waiting, working: w.working, failed: w.failed, done: w.finished, idle: w.idle }
+  const tiles = shown.map(c => ({ image: key(c.title, { dot: LOOK[c.state], note: label[c.state], isOn: c.id === target?.id }), action: { do: 'target', chat: c.id } }))
+  if (pages > 1) tiles[per] = { image: key(w.next, { note: `${at + 1}/${pages}`, isDim: true }), action: { do: 'chats' } }
   if (tiles.length === 0) tiles.push({ image: key(w.none, { isDim: true, bg: C.bg }) })
   const usage = target?.usage
   const meters = usage ? [{ name: w.context, percent: usage.context }, ...(usage.fiveHour === undefined ? [] : [{ name: w.fiveHour, percent: usage.fiveHour }]), ...(usage.sevenDay === undefined ? [] : [{ name: w.sevenDay, percent: usage.sevenDay }])] : []
@@ -163,21 +172,21 @@ function home(chats, view, w, { prompts, hasWindow }) {
           { image: key(w.dictate, { icon: 'mic' }), action: { do: 'window', command: 'toggle' } },
           { image: key(w.send, { icon: 'send', bg: C.coral }), action: { do: 'window', command: 'send' } },
         ]
-      : [null, null, null, { image: key(w.app, { icon: 'window' }), action: { do: 'app' } }]),
+      : [null, null, cloud === 'off' ? { image: key(w.cloudOff, { dot: C.failed }) } : null, { image: key(w.app, { icon: 'window' }), action: { do: 'app' } }]),
   ]
   return lay([first, second, third], 'home')
 }
 
-const DRAW = { permission, question, reply, app, seen: app }
-export function draw({ chats, view, w, prompts = [], hasWindow = false, appButtons = [] }) {
-  const pending = pendingOf(chats, view, appButtons)
+const DRAW = { permission, question, reply, app }
+export function draw({ chats, view, w, prompts = [], hasWindow = false, cloud = null }) {
+  const pending = pendingOf(chats, view)
   const item = currentOf(pending, view)
-  return item ? DRAW[item.kind](item, view, w, pending.length - 1) : home(chats, view, w, { prompts, hasWindow })
+  return item ? DRAW[item.kind](item, view, w, pending.length - 1) : home(chats, view, w, { prompts, hasWindow, cloud })
 }
 
 // One key for any other profile: how Claude is doing, and the way to the Claude profile.
-export function statusKey({ chats, view, w, appButtons = [], isLit = true }) {
-  const pending = pendingOf(chats, view, appButtons).length
+export function statusKey({ chats, view, w, isLit = true }) {
+  const pending = pendingOf(chats, view).length
   if (pending > 0) return key('Claude', { bg: isLit ? C.wait : C.card, color: isLit ? '#1b1a18' : C.text, note: undefined, dot: isLit ? '#1b1a18' : C.wait })
   const state = ['working', 'failed', 'done'].find(s => chats.some(c => c.state === s)) ?? 'idle'
   return key('Claude', { dot: LOOK[state], note: { working: w.working, failed: w.failed, done: w.finished, idle: w.idle }[state] })

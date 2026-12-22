@@ -1,5 +1,6 @@
-// The folder the chats and the devices share: `sessions/<chat>.json` is written by the cockpit mod, one per
-// chat of this computer, `inbox/<chat>/` takes a device's answers.
+// The folder the chats and the Stream Deck share: `sessions/<chat>.json` is written by the cockpit mod, one per
+// chat of this computer, `inbox/<chat>/` takes the answers. For chats in the cloud the Claude Deck app writes
+// the same files and takes all their answers from `inbox/cloud/`.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -40,13 +41,23 @@ export function readChats(dir = DIR, now = Date.now()) {
 
 let count = 0
 export function send(chat, order, dir = DIR, now = Date.now()) {
-  const inbox = path.join(dir, 'inbox', chat)
+  const isCloud = lastRows.get(path.join(dir, 'sessions', `${chat}.json`))?.cloud === true
+  const inbox = path.join(dir, 'inbox', isCloud ? 'cloud' : chat)
   fs.mkdirSync(inbox, { recursive: true })
   count += 1
   const file = path.join(inbox, `${now}-${process.pid}-${count}`)
   // Whole or not at all: the chat reads only names that end in .json.
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify({ at: now, ...order }))
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify({ at: now, ...(isCloud ? { chat } : {}), ...order }))
   fs.renameSync(`${file}.tmp`, `${file}.json`)
+}
+
+// Whether the Claude Deck app carries the cloud's chats here: `on`, `off`, or null where it was never set up.
+export function cloudState(dir = DIR, now = Date.now()) {
+  try {
+    return now - JSON.parse(fs.readFileSync(path.join(dir, 'cloud.json'), 'utf8')).at < 60_000 ? 'on' : 'off'
+  } catch {
+    return null
+  }
 }
 
 const PROMPTS = {

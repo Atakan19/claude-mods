@@ -13,14 +13,15 @@ const permission = { id: 'p1', kind: 'permission', tool: 'Bash', text: 'rm -rf d
 const text = image => decodeURIComponent(image.slice(image.indexOf(',') + 1)).replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/\s+/g, ' ').trim()
 
 // A deck with the plugin: the profile's keys come and go as the Stream Deck app would show them.
-function setup({ profile = true, lang = 'en', config = {} } = {}) {
+function setup({ profile = true, lang = 'en', config = {}, cloud = null } = {}) {
   const s = { chats: [], orders: [], out: [], clicks: [], time: 100_000, images: new Map() }
   const app = createApp({
     uuid: 'plug', lang, now: () => s.time, look: () => s.chats,
     emit: m => (m.event === 'setImage' ? s.images.set(m.context, m.payload.image) : s.out.push(m)),
     order: (id, order) => s.orders.push([id, order]),
     config: () => ({ autoSwitch: true, prompts: [{ name: 'Go on', text: 'Go on.' }], ...config }),
-    helper: { hasWindow: () => true, show: () => s.clicks.push('show'), click: l => s.clicks.push(l), window: c => s.clicks.push(c) },
+    cloud: () => cloud,
+    helper: { hasWindow: () => cloud === null, show: () => s.clicks.push('show'), window: c => s.clicks.push(c) },
   })
   const place = { event: 'willAppear', action: 'com.atakan19.claude.key', device: 'd' }
   const each = fn => Array.from({ length: 15 }, (_, i) => fn(i))
@@ -179,14 +180,22 @@ test('what waited before the plugin started, a profile opened by hand and autoSw
   assert.deepEqual(off.switches(), [])
 })
 
-test('a dialog only the app shows: its own buttons, pressed by name', () => {
-  const s = setup()
-  s.wait(1)
-  s.app.onAppButtons(['Allow once', 'Deny'])
+test('more chats than fit go over pages, a cloud chat gets more time, and a stopped cloud app is said', () => {
+  const s = setup({ cloud: 'off' })
+  s.chats = ['a', 'b', 'c', 'd', 'e'].map(id => chat({ id, title: `chat ${id}`, isOpen: false }))
   s.wait(700)
-  assert.equal(s.shows(5), 'Allow once')
-  s.press(5)
-  assert.deepEqual(s.clicks, ['Allow once'])
+  assert.deepEqual([0, 1, 2].map(s.shows), ['chat a working', 'chat b working', 'chat c working'])
+  s.press(3)
+  assert.deepEqual([0, 1, 2].map(s.shows), ['chat d working', 'chat e working', ''])
+  assert.equal(s.shows(13), 'Cloud is off')
+  s.chats = [chat({ cloud: true, state: 'waiting', asks: [permission] })]
+  s.wait(1)
+  s.wait(700)
+  s.press(14)
+  s.wait(6_000)
+  assert.equal(s.shows(14), 'Sent')
+  s.wait(7_000)
+  assert.equal(s.shows(14), 'Not received')
 })
 
 test('texts are escaped, hidden characters dropped, and long ones go over pages', () => {
