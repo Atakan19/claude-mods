@@ -82,6 +82,9 @@ export async function isDeckOn() {
   return row !== null
 }
 
+// Whether the app shows the person something to answer.
+export const isDialogUp = () => isWaiting
+
 // One write after the other, each with the row as it stands then.
 let queue: Promise<unknown> = Promise.resolve()
 function save($: EngineInterface) {

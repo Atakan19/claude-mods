@@ -158,7 +158,7 @@ Reads no files of yours. Two kinds of request leave it, both through the session
 
 The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), and the text of a goal set with `/goal` or proposed by Claude.
 
-In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player.
+In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player. While an ask can be answered on a Stream Deck, a child process that does nothing (`sleep`, on Windows `waitfor`) keeps the wait open; it ends with the answer.
 
 </details>
 

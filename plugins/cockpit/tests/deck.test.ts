@@ -96,6 +96,44 @@ test('a permission is shown whole and allowed from the device, once and only in 
   expect(rowOf(files).asks).toEqual([])
 })
 
+test('an ask waits in a call of the engine, whose clock stands still, and ends it with the answer', { options }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const { files, seen } = setup()
+  engine(on, files, seen)
+  const children: string[] = []
+  on('process.spawn', async function* (_, e) {
+    children.push(e.argv![0]!)
+    try {
+      await new Promise(() => {})
+      yield { stream: 'stdout', text: '' }
+    } finally {
+      children.push('ended')
+    }
+    return { code: 0, signal: null } as never
+  })
+  await $.session.start(start)
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  const asked = $.classic.PermissionRequest(touch)
+  await clock.advance(200_000)
+  expect(children).toEqual(['sleep'])
+  const [ask] = rowOf(files).asks
+  files.set(`${DIR}/inbox/me/1.json`, JSON.stringify({ at: 1_200_000, askId: ask.id, value: 'allow' }))
+  await clock.advance(1_000)
+  expect((await asked).decision).toEqual({ behavior: 'allow' })
+})
+
+test('an ask the app holds back until the hook is done goes on to the app', { options }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const { files, seen } = setup()
+  engine(on, files, seen)
+  await $.session.start(start)
+  const asked = $.classic.PermissionRequest(touch)
+  await clock.advance(4_000)
+  expect((await asked).decision).toBeUndefined()
+  await clock.advance(1_000)
+  expect(rowOf(files).asks).toEqual([])
+})
+
 test('"always" passes on the rules the app itself offers', { options }, async ($, on) => {
   const clock = mock.clock(on, { now: 1_000_000 })
   const { files, seen } = setup()

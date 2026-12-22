@@ -1,6 +1,6 @@
 import type { EngineInterface, PermissionRequestDecision } from 'claude-code'
 
-import { closeDeck, deckQuestions, isDeckOn, offerDeck, readDeckAnswers } from './deck'
+import { closeDeck, deckQuestions, isDeckOn, isDialogUp, offerDeck, readDeckAnswers } from './deck'
 
 // Claude waits for a permission or an answer: the Stream Deck may give it. The app's own dialog stays up;
 // whichever is answered first counts.
@@ -11,6 +11,10 @@ const MAX_CHARS = 1500
 const OWN_DIALOG = /^(AskUserQuestion|ExitPlanMode|EnterPlanMode|ProposeGoal|mcp__claude-code-remote__.*)$/
 // Calls to the person's own devices: the engine takes no mod's yes for them.
 const DEVICE = /^mcp__(remote-devices|claude-in-chrome)__/
+
+// The app shows its dialog beside this hook, except for an ask another mod makes: that one it holds back until
+// the hook is done, and the person would wait in front of nothing.
+const DIALOG_MS = 3_000
 
 type Args = Record<string, unknown>
 const argsOf = (input: unknown): Args => (typeof input === 'object' && input !== null ? (input as Args) : {})
@@ -48,6 +52,22 @@ export function dropDeckAsks() {
   for (const a of open.values()) a.settle()
 }
 
+// A hook has 10 to 40 seconds of its own, and a person may take longer. That clock stands still while a call of the
+// engine's is in flight: a child process that does nothing is one, for as long as the ask is open.
+async function hold<T>($: EngineInterface, pressed: Promise<T>): Promise<T> {
+  const isWindows = /^[A-Za-z]:/.test($.plugin.root)
+  const argv = isWindows ? ['waitfor.exe', '/t', '86400', `ClaudeDeck${crypto.randomUUID().replace(/-/g, '')}`] : ['sleep', '86400']
+  const child = $.process.spawn({ argv })
+  try {
+    await Promise.race([pressed, child.next()])
+  } catch {
+    // Without it the ask can be answered for the hook's own time.
+  } finally {
+    void child.return(undefined as never).catch(() => {})
+  }
+  return pressed
+}
+
 // Resolves with the decision made on the Stream Deck, or with the answer as it came; it never throws.
 export async function askDeck<A extends { decision?: PermissionRequestDecision }>($: EngineInterface, e: Request, answer: A, agent?: string): Promise<A> {
   if (!(await isDeckOn())) return answer
@@ -72,7 +92,10 @@ export async function askDeck<A extends { decision?: PermissionRequestDecision }
           v => v === 'allow' || v === 'deny' || (v === 'always' && always.length > 0),
           settle,
         ))
-    const value = await pressed
+    $.clock.after(DIALOG_MS, () => {
+      if (!isDialogUp()) open.get(key)?.settle()
+    })
+    const value = await hold($, pressed)
     if (value === undefined) return answer
     const decide = (decision: unknown) => ({ ...answer, decision: decision as PermissionRequestDecision })
     if (questions) {
