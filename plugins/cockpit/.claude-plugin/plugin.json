@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Session cockpit: a band above the prompt, a detail pane, a line under each reply",
   "author": { "name": "Atakan19" },
   "types": "./types/index.d.ts",

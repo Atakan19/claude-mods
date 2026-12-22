@@ -2,7 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { Card } from '../types'
 import { oneLine } from './brief'
-import { dropCard, MAX_CODE, patchCard, showCard } from './cards'
+import { dropCard, leaveCards, MAX_CODE, patchCard, showCard } from './cards'
 import { alert } from './data'
 import { t } from './i18n'
 import { getCards } from './state'
@@ -100,6 +100,9 @@ let page: string | false | null = null
 async function isOpen($: EngineInterface) {
   return page === null ? (await $.session.surfaces()).includes('desktop') : page !== false
 }
+// Cards that went when the person left, by the card's id. One alone was the one clicked; of several it is
+// unknown which, so those still waiting come back with the person.
+const left = new Set<string>()
 export function registerChats(on: On) {
   on('session.attach', { surface: 'desktop' }, async ($, e, next) => {
     page = e.clientId
@@ -107,7 +110,11 @@ export function registerChats(on: On) {
   })
   on('session.detach', { surface: 'desktop' }, async ($, e, next) => {
     // Another page than the last one that came: that one still shows the chat.
-    if (page === null || page === e.clientId) page = false
+    if (page === null || page === e.clientId) {
+      page = false
+      const gone = await leaveCards($).catch(() => [])
+      if (gone.length > 1) for (const id of gone) left.add(id)
+    }
     return next(e)
   })
 
@@ -252,6 +259,11 @@ async function look($: EngineInterface, source: 'list' | 'store', sounds: boolea
   seen[source] = new Map(chats.map(c => [c.id, c.state]))
   await follow($, chats)
   await tell($, found, sounds, toasts)
+  for (const c of chats) {
+    if (!left.delete(cardId(c)) || c.state !== 'waiting' || found.includes(c)) continue
+    const card = cardOf(c, now)
+    if (card) await showCard($, card)
+  }
 }
 
 export function startChats($: EngineInterface, sounds: boolean, toasts: boolean) {

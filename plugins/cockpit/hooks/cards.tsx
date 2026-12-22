@@ -60,6 +60,16 @@ export async function dropCard($: EngineInterface, id: string) {
   await closeAfterCard($)
 }
 
+// The person left this chat, most likely by a click on a card: the app tells of no click on a link, only that
+// its page went. Those that lead into a chat go; answers which chats they were of.
+export async function leaveCards($: EngineInterface): Promise<string[]> {
+  const gone = (await getCards($)).filter(c => c.url).map(c => c.id)
+  if (gone.length === 0) return gone
+  await setCards($, list => list.filter(c => !gone.includes(c.id)))
+  await closeAfterCard($)
+  return gone
+}
+
 // The buttons of a card: its value goes to `answerCard` as it is.
 export function buttonsOf(card: Card): { value: string; label: string; isMain?: true }[] {
   if (card.kind === 'failed') return card.canRetry ? [{ value: 'retry', label: t().cardRetry }] : []
@@ -145,8 +155,11 @@ export function registerCards(on: On, isForChats: boolean, hasPane: boolean) {
     if (ids === '') return pane
     const ui = $.ui.resolve(e)
     const { Box } = ui
+    // As tall as the pane, so the cards stand at its lower edge and move down when one goes. In rows: a share
+    // counts only where what is around has a height of its own. One less, or the pane would scroll for nothing.
+    const rows = e.props.scroll.bodyRows
     return (
-      <Box flexDirection="column" gap={1} {...(hasPane ? { minHeight: '100%' } : {})}>
+      <Box flexDirection="column" gap={1} {...(hasPane ? { minHeight: rows > 1 ? rows - 1 : '100%' } : {})}>
         {pane}
         {hasPane ? <Box flexGrow={1} /> : null}
         {cards.map(card => cardView($, ui, card))}

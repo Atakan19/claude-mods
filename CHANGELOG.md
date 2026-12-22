@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- **cockpit** 0.7.1: the cards stand at the lower edge of the pane and move down when one goes. A click on a cloud chat's card opens the chat and takes the card away.
 - **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.
 
 ### Added

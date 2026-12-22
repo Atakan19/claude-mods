@@ -133,6 +133,8 @@ test('the cards stand over the open pane, which stays when they go', { options: 
   await clock.advance(1)
   expect(await pane.find({ type: 'Text', text: 'API Error: 529' })).toBeTruthy()
   expect(await pane.find({ type: 'Button', key: 'tab-session' })).toBeTruthy()
+  // As tall as the pane, so the cards stand at its lower edge.
+  expect(JSON.stringify(await pane.drawn())).toContain('"minHeight":39')
   await clock.advance(600)
   await pane.press({ key: 'own/close' })
   expect(await pane.find({ type: 'Text', text: 'API Error: 529' })).toBeFalsy()
