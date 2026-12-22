@@ -56,6 +56,19 @@ namespace Loupedeck.ClaudeDeckPlugin
             Directory.CreateDirectory(Path.Combine(this._root, "inbox"));
         }
 
+        // The words' language where the person set one in the settings both devices share.
+        public String Language(String fallback)
+        {
+            try
+            {
+                return (String)JsonNode.Parse(File.ReadAllText(Path.Combine(this._root, "config.json")))?["language"] ?? fallback;
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
         public List<ChatRow> Read(Int64 now)
         {
             var rows = new List<ChatRow>();

@@ -213,6 +213,6 @@ test('the folder: living chats are read, silent and broken ones are not, an orde
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'inbox', 'live', file), 'utf8')), { at: 5, do: 'stop' })
   assert.equal(readConfig('de', dir).prompts.length, 4)
   fs.writeFileSync(path.join(dir, 'config.json'), '{"autoSwitch":false,"prompts":[{"name":"X","text":"Y"},{"name":"leer","text":""}]}')
-  assert.deepEqual(readConfig('de', dir), { autoSwitch: false, prompts: [{ name: 'X', text: 'Y' }] })
+  assert.deepEqual(readConfig('de', dir), { language: 'de', autoSwitch: false, prompts: [{ name: 'X', text: 'Y' }] })
   fs.rmSync(dir, { recursive: true })
 })

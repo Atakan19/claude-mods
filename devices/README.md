@@ -26,10 +26,10 @@ The script builds the plugin and opens it; the Stream Deck app asks whether to i
 
 Dictate and Send, and the keys that go to the chat above or below, call a hotkey program on the pipe `\\.\pipe\claude-ui`. Without one those keys do nothing.
 
-Your own prompts, and whether the profile comes up by itself, are in `.claude-deck\config.json` in your home folder:
+Your own prompts, the keys' language (`de` or `en`) and whether the profile comes up by itself are in `.claude-deck\config.json` in your home folder:
 
 ```json
-{ "autoSwitch": true, "prompts": [{ "name": "Tests", "text": "Run the tests and fix what fails." }] }
+{ "language": "en", "autoSwitch": true, "prompts": [{ "name": "Tests", "text": "Run the tests and fix what fails." }] }
 ```
 
 ## MX Master 4
@@ -46,7 +46,7 @@ Actions for the Actions Ring and the mouse's buttons, and a tap in the hand when
 powershell -ExecutionPolicy Bypass -File devices\logi\install.ps1
 ```
 
-It needs Logi Options+. The script compiles the plugin against the library Logi Options+ brings along; without a .NET 10 SDK it fetches Microsoft's into a temporary folder, checks it and deletes it afterwards. Then put the actions into the Actions Ring in Logi Options+; they are listed under **Claude Deck**. Chats in the cloud are not on the mouse.
+It needs Logi Options+. The script compiles the plugin against the library Logi Options+ brings along; without a .NET 10 SDK it fetches Microsoft's into a temporary folder, checks it and deletes it afterwards, together with Logitech's packing tool from NuGet, which writes the checksums Logi Options+ asks for. Then put the actions into the Actions Ring in Logi Options+; they are listed under **Claude Deck**. Chats in the cloud are not on the mouse.
 
 ## How it works
 

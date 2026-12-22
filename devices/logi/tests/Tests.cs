@@ -124,6 +124,17 @@ Test("Stop goes to the chat at work; silent, foreign and broken files are no cha
     Same("b", b.OrderedChats().Single());
 });
 
+Test("the language is the person's, else the computer's", b =>
+{
+    Same("fr", b.Language("fr"));
+    b.Raw("../config.json", "{\"language\":\"de\"}");
+    Same("de", b.Language("fr"));
+    b.Raw("../config.json", "{\"autoSwitch\":true}");
+    Same("fr", b.Language("fr"));
+    b.Raw("../config.json", "[1");
+    Same("fr", b.Language("fr"));
+});
+
 Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
 return failed == 0 ? 0 : 1;
 
@@ -143,6 +154,7 @@ sealed class Bench : IDisposable
     public void Raw(String name, String text) => File.WriteAllText(Path.Combine(this._root, "sessions", name), text);
     public void Chat(String id, String state, String ask = null, String reply = null, Int64? beat = null) =>
         this.Raw($"{id}.json", $$"""{"v":1,"id":"{{id}}","title":"site","state":"{{state}}","at":1,"beat":{{beat ?? this.Now}},"isOpen":true,"asks":[{{ask}}]{{(reply == null ? "" : $",\"reply\":{reply}")}}}""");
+    public String Language(String fallback) => new ChatFolder(this._root).Language(fallback);
     public List<String> Look() => this._desk.Look(this.Now);
     public String Label(String action) => this._desk.Label(action, this.Now, Words.Of("en"));
     public Boolean Press(String action) => this._desk.Press(action, this.Now);

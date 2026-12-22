@@ -19,7 +19,7 @@ const helper = startHelper(path.join(here, 'bin', 'claude-window.exe'), list => 
 const app = createApp({
   emit: message => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(message)),
   uuid: args.pluginUUID,
-  lang,
+  lang: config.language,
   look: () => readChats(),
   order: (chat, order) => send(chat, order),
   config: () => config,

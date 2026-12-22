@@ -1,9 +1,9 @@
-# Builds the mouse plugin on Windows and opens it: Logi Options+ then installs it.
+# Builds the mouse plugin on Windows and installs it into Logi Options+.
 # Without a .NET 10 SDK, Microsoft's is fetched into a temporary folder, checked and deleted again.
 param([switch]$BuildOnly)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-. (Join-Path $PSScriptRoot '..\zip.ps1')
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 if (-not (Test-Path (Join-Path $env:ProgramFiles 'Logi\LogiPluginService\PluginApi.dll'))) { throw 'Logi Options+ with its plugin service is not installed.' }
 
@@ -34,8 +34,17 @@ try {
     $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
     & $dotnet build (Join-Path $PSScriptRoot 'src\ClaudeDeckPlugin.csproj') -c Release -nodeReuse:false -p:UseSharedCompilation=false -p:DebugType=none
     if ($LASTEXITCODE -ne 0) { throw 'The plugin did not compile.' }
-} finally { Remove-Item -Recurse -Force $temp }
 
-$package = Join-Path $PSScriptRoot 'ClaudeDeck.lplug4'
-New-DevicePackage (Join-Path $PSScriptRoot 'bin') $package ''
-if (-not $BuildOnly) { Start-Process $package }
+    # Logi Options+ takes only packages with the checksums that Logitech's own tool writes into them.
+    & $dotnet tool install LogiPluginTool --version 6.5.0.3944 --tool-path (Join-Path $temp 'tool')
+    if ($LASTEXITCODE -ne 0) { throw 'Logitech''s packing tool could not be fetched.' }
+    $tool = Join-Path $temp 'tool\logiplugintool.exe'
+    $package = Join-Path $PSScriptRoot 'ClaudeDeck.lplug4'
+    if (Test-Path $package) { Remove-Item $package }
+    & $tool pack (Join-Path $PSScriptRoot 'bin') $package
+    if ($LASTEXITCODE -ne 0) { throw 'The plugin could not be packed.' }
+    if (-not $BuildOnly) {
+        & $tool install $package
+        if ($LASTEXITCODE -ne 0) { throw 'Logi Options+ did not take the plugin.' }
+    }
+} finally { Remove-Item -Recurse -Force $temp }

@@ -17,7 +17,7 @@ namespace Loupedeck.ClaudeDeckPlugin
         public override Boolean HasNoApplication => true;
 
         internal static Desk Desk { get; } = new Desk(new ChatFolder(ChatFolder.Default));
-        internal static Words Words { get; } = Words.Of(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        internal static Words Words { get; } = Words.Of(new ChatFolder(ChatFolder.Default).Language(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName));
         internal static Int64 Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         internal static event Action Changed;
 

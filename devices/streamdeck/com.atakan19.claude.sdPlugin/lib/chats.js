@@ -61,13 +61,13 @@ const PROMPTS = {
 }
 // The person's own settings; written once, so there is something to change.
 export function readConfig(lang, dir = DIR) {
-  const base = { autoSwitch: true, prompts: PROMPTS[lang] ?? PROMPTS.en }
+  const base = { language: PROMPTS[lang] ? lang : 'en', autoSwitch: true, prompts: PROMPTS[lang] ?? PROMPTS.en }
   const file = path.join(dir, 'config.json')
   try {
     if (!fs.existsSync(file)) fs.writeFileSync(file, `${JSON.stringify(base, null, 2)}\n`)
     const own = JSON.parse(fs.readFileSync(file, 'utf8'))
     const prompts = isList(own.prompts) ? own.prompts.filter(p => p && typeof p.name === 'string' && typeof p.text === 'string' && p.text.trim()) : base.prompts
-    return { autoSwitch: own.autoSwitch !== false, prompts: prompts.slice(0, 4) }
+    return { language: PROMPTS[own.language] ? own.language : base.language, autoSwitch: own.autoSwitch !== false, prompts: prompts.slice(0, 4) }
   } catch {
     return base
   }
