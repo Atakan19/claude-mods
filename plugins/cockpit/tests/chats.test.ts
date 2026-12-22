@@ -17,7 +17,7 @@ test('the list is read out of its wrapping, and an unknown one is none', () => {
 test('only a change is news, never this chat, and the first look tells only of a fresh wait', () => {
   const chat = (id: string, state: 'working' | 'waiting' | 'done' | 'failed', at = 0) => ({ id, title: id, state, at })
   const ids = (l: { id: string }[]) => l.map(c => c.id)
-  expect(ids(news(null, [chat('old', 'waiting', 1_000), chat('fresh', 'waiting', 95_000), chat('done', 'done', 99_000)], 'me', 100_000))).toEqual(['fresh'])
+  expect(ids(news(null, [chat('old', 'waiting', 1_000), chat('fresh', 'waiting', 995_000), chat('done', 'done', 999_000)], 'me', 1_000_000))).toEqual(['fresh'])
   const before = new Map([['a', 'working'], ['b', 'waiting'], ['c', 'done'], ['me', 'working'], ['f', 'working']] as const)
   expect(ids(news(before, [chat('a', 'done'), chat('b', 'waiting'), chat('c', 'done'), chat('me', 'waiting'), chat('f', 'failed'), chat('new', 'done')], 'me', 0))).toEqual(['a', 'f'])
 })
@@ -60,6 +60,41 @@ test('the open chat says when another waits and is done; a closed one says nothi
   state = 'BLOCKED'
   await clock.advance(20_000)
   expect(toasts.length).toBe(2)
+})
+
+test('an app that was quit leaves its page behind: nothing is told to nobody, and coming back tells what waits', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
+  const now = 1_800_000_000_000
+  const clock = mock.clock(on, { now })
+  mock.store(on)
+  const toasts: string[] = []
+  let state = 'WORKING'
+  engine(on, toasts, () => answer({ data: [row('me', 'This', 'WORKING'), { ...row('a', 'Tradebase', state, new Date(now).toISOString()), post_turn_summary: { needs_action: 'Approve or deny Bash' } }] }))
+  on('session.attach', (_, e) => ({ clientId: e.clientId }))
+  on('session.detach', (_, e) => ({ clientId: e.clientId }))
+  on('ui.panes', () => ({ value: [{ id: 'cockpit', isPlaced: true }] }) as never)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  // The surfaces keep naming the desktop all along.
+  await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
+  await clock.advance(10_000)
+  await $.session.detach({ surface: 'desktop', clientId: 'page-2', reason: 'detach' })
+  state = 'BLOCKED'
+  await clock.advance(30_000)
+  expect(toasts).toEqual([])
+  await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
+  await clock.advance(10_000)
+  expect(toasts).toEqual(['“Tradebase” is waiting for you: Approve or deny Bash'])
+  // Told once: the next visit does not repeat it, the card still stands.
+  await $.session.detach({ surface: 'desktop', clientId: 'page-2', reason: 'detach' })
+  await clock.advance(10_000)
+  await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
+  await clock.advance(10_000)
+  expect(toasts.length).toBe(1)
+  const pane = await $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const)
+  expect(await pane.find({ type: 'Text', text: 'Approve or deny Bash' })).toBeTruthy()
+  state = 'WORKING'
+  await clock.advance(10_000)
+  expect(await pane.find({ type: 'Text', text: 'Approve or deny Bash' })).toBeFalsy()
+  await pane.unmount()
 })
 
 test('chats of one computer tell each other through the store, without the list', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
