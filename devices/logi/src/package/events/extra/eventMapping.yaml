@@ -1,0 +1,7 @@
+haptics:
+    needsYou:
+        DEFAULT: sharp_state_change
+    done:
+        DEFAULT: completed
+    failed:
+        DEFAULT: sharp_collision

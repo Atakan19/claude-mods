@@ -1,0 +1,19 @@
+type: plugin4
+name: ClaudeDeck
+displayName: Claude Deck
+description: Answer Claude Code from the Actions Ring and feel when it needs you. Unofficial, not made by Anthropic. Needs the cockpit mod.
+pluginFileName: ClaudeDeckPlugin.dll
+version: 0.1.0
+author: Atakan19
+copyright: MIT, see LICENSE
+pluginFolderWin: bin
+pluginFolderMac: bin
+supportedDevices:
+    - LoupedeckCtFamily
+pluginCapabilities:
+    - HasHapticMapping
+minimumLoupedeckVersion: 6.2
+license: MIT
+licenseUrl: https://opensource.org/licenses/MIT
+supportPageUrl: https://github.com/Atakan19/claude-mods/issues
+homePageUrl: https://github.com/Atakan19/claude-mods

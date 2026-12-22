@@ -14,6 +14,7 @@
 - 🔔 **Sounds and toasts** when Claude is done, needs you (and what for) or fails
 - 💬 **Your other chats** (desktop app): the open chat says when another one waits for you, is done or failed. One on the same computer is answered from a card at the foot of the cockpit pane: allow, deny, or pick an answer
 - ✋ **Permission and question cards** (desktop app): what Claude asks, at the foot of the cockpit pane, answered with one press; Haiku says in one sentence what the call would do
+- 🎚️ **Stream Deck and MX Master 4**: with a [plugin of their own](../../devices) they show and answer what Claude waits for
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
 - 🧩 **Every part switchable** on its own, so you keep only what you want
@@ -69,6 +70,7 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `approve` | on | the cards that answer a permission prompt or a question (desktop app), from another chat of the computer too |
 | `cards` | on | the cards for another chat's permission or question, a failed turn; off, toasts alone tell of them |
 | `explain` | on | Haiku's sentence on what a call would do and what a turn over 30 seconds came to; a small request each, counted in your usage |
+| `deck` | on | lets a Stream Deck or a mouse on this computer show and answer what Claude waits for; does nothing until [their plugin](../../devices) is installed |
 | `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff` (one toast too); `0` turns the hint and the command off |
 
 </details>
@@ -134,6 +136,7 @@ Fork it, or copy the folder. Each part lives in a file of its own under `hooks/`
 | `cards.tsx` | the notice cards and their buttons |
 | `chats.ts` | the news of your other chats, and the answers to them |
 | `ask.tsx` | what Claude waits for: the permission card, the question card, the toast |
+| `deck.ts` | the folder through which a Stream Deck or a mouse shows and answers what waits |
 | `brief.ts` | Haiku's sentence |
 | `look.ts`, `clawd.ts` | colors and drawings: rings, tree, Clawd's outfits |
 | `data.ts`, `state.ts` | what is read from Claude Code and kept for the session |
@@ -160,7 +163,7 @@ claude --plugin-dir .
 
 ## Privacy
 
-Reads no files. Two kinds of requests leave it, both through the session's own connection to Claude. For Haiku's sentence it sends the call that waits for your permission, or the end of a long turn's reply (off with `explain=false`). And while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to tell of your other chats (off with `otherChats=false`; it reads each chat's title, status and one-line summary, keeps them in memory only). On your computer it notes each session's folder name, status, what it waits for (the call or question, until it is answered) and Haiku's sentence in a file of its own for the same purpose, dropped after a day. It answers a permission prompt or a question only when you press a button on a card, never on its own. The answer to another chat passes through that same file, so a program that may write to Claude Code's own folder on your computer could write one too, as it could change your permission settings there. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
+Reads no files of yours. Two kinds of requests leave it, both through the session's own connection to Claude. For Haiku's sentence it sends the call that waits for your permission, or the end of a long turn's reply (off with `explain=false`). And while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to tell of your other chats (off with `otherChats=false`; it reads each chat's title, status and one-line summary, keeps them in memory only). On your computer it notes each session's folder name, status, what it waits for (the call or question, until it is answered) and Haiku's sentence in a file of its own for the same purpose, dropped after a day. If you installed a [device plugin](../../devices), each chat also notes its title, state, usage figures and what it waits for in `.claude-deck` in your home folder and takes answers from there (off with `deck=false`). It answers a permission prompt or a question only when you press a button on a card or a device, never on its own. The answer to another chat passes through that same file, so a program that may write to Claude Code's own folder on your computer could write one too, as it could change your permission settings there. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
 
 <details>
 <summary>Exactly what it reads</summary>

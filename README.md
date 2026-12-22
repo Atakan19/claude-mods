@@ -83,6 +83,10 @@ A small mod without any UI. It gives Claude the same house rules in every sessio
 claude plugin install tidy --marketplace Atakan19/claude-mods
 ```
 
+## Also here: Stream Deck and MX Master 4
+
+Two plugins that bring Claude's permissions, questions and suggested answers onto the keys of a Stream Deck and into the Actions Ring of an MX Master 4, on Windows. They work together with cockpit. See [devices](devices).
+
 ## Compatibility
 
 Developed and tested against Claude Code **2.1.355**, in the terminal and the desktop app. cockpit uses Claude Code's plugin and mod API, so older versions may lack parts of it; put `claude --version` in any bug report.

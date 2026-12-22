@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.
 
 ### Added
+- **devices**: a Stream Deck plugin with a Claude profile of 5 × 3 keys, and a plugin for the MX Master 4 with actions for the Actions Ring and a tap when Claude needs you. Both answer permissions, questions (several at once, several choices too) and suggested answers. Windows only. See [devices](devices).
+- **cockpit** 0.8.0: a folder through which a device on the same computer shows and answers what Claude waits for. Written only once a device plugin is installed. Off with `deck=false`.
 - **cockpit** 0.6.0: the cards stand at the foot of the cockpit pane. A cloud chat's card opens it with one click. A question a turn ends with is answered from another chat of the computer with the answers Claude suggests. An answer that did not arrive is said.
 - **cockpit** 0.5.0: a chat of the same computer that waits can be allowed, denied or answered from the open chat, on a card on top of the cockpit pane (desktop app). This chat's own permission card moved there from its own tab. A failed turn stays there with its reason and a Continue button. Questions get a card there too, and Haiku says in one sentence what a call would do and what a long turn came to. Off with `cards=false`, `explain=false`.
 - **cockpit** 0.4.0: toasts about your other chats. The app shows a mod's toasts only for the open chat, so a chat that waited in the background said nothing; now the open chat says when another one waits, is done or failed. Off with `otherChats=false`.
