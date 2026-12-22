@@ -106,11 +106,15 @@ test('a chat whose container is gone leaves the keys, one long silent the databa
   const bridge = await createBridge({ db, fs: desktopFs(home), now: () => time })
   db.put('chats/work', row({ state: 'working', asks: [] }))
   db.put('chats/done', row({ state: 'done', asks: [] }))
+  db.put('chats/wait', row())
   await bridge.tick()
-  assert.equal(readChats(dir, time).length, 2)
+  assert.deepEqual(readChats(dir, time).map(c => c.isAsleep), [false, false, false])
   time += 200_000
   await bridge.tick()
-  assert.deepEqual(readChats(dir, time).map(c => c.id), ['done'])
+  assert.deepEqual(readChats(dir, time).map(c => [c.id, c.isAsleep]), [['done', false], ['wait', true]])
+  time += 200_000
+  await bridge.tick()
+  assert.deepEqual(readChats(dir, time).map(c => [c.id, c.isAsleep]), [['done', true], ['wait', true]])
   time += 25 * 3600_000
   await bridge.tick()
   assert.deepEqual(readChats(dir, time), [])

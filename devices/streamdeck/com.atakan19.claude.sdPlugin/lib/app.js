@@ -170,7 +170,7 @@ export function createApp({ emit, uuid, lang, look, order, config, helper, cloud
       focus(pending[(at + 1) % pending.length]?.id ?? null)
     },
     leave: (_, device) => leave(device),
-    app: () => helper.show(),
+    app: a => helper.show(a.chat),
     cloud: () => helper.openCloud(),
     window: a => helper.window(a.command),
   }

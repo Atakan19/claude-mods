@@ -10,12 +10,13 @@ const nothing = () => ({ image: blank() })
 
 export const freshView = () => ({ place: 'home', dismissed: new Set(), focus: null, target: null, page: 0, picks: [], step: 0, chosen: [], optionPage: 0, chatPage: 0, sent: null, confirm: null })
 
+// A chat asleep hears no answer from here: what it asks is opened in the app.
 // Everything that waits for the person: asks first, then answers Claude suggests, each the oldest first.
 export function everything(chats) {
   const byAge = [...chats].sort((a, b) => a.at - b.at)
-  const asks = byAge.flatMap(chat => chat.asks.map(ask => ({ id: ask.id, kind: ask.kind, chat, ask })))
+  const asks = byAge.flatMap(chat => chat.asks.map(ask => ({ id: ask.id, kind: chat.isAsleep ? 'app' : ask.kind, chat, ask })))
   const inApp = byAge.filter(c => c.state === 'waiting' && c.asks.length === 0).map(chat => ({ id: `app-${chat.id}-${chat.at}`, kind: 'app', chat }))
-  const replies = byAge.filter(c => c.reply && c.reply.text && c.state === 'done').map(chat => ({ id: chat.reply.id + chat.id, kind: 'reply', chat, reply: chat.reply }))
+  const replies = byAge.filter(c => c.reply && c.reply.text && c.state === 'done' && !c.isAsleep).map(chat => ({ id: chat.reply.id + chat.id, kind: 'reply', chat, reply: chat.reply }))
   return [...asks, ...inApp, ...replies]
 }
 // Without what was put off for later: that stays at its chat, among all of them.
@@ -56,7 +57,7 @@ function permission(item, view, w, rest) {
         status(view, item, w, send('deny'), w.deny, { icon: 'cross', bg: C.deny }),
         ask.canAlways ? { image: key(w.always, {}), action: send('always') } : null,
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
-        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app' } },
+        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
         status(view, item, w, send('allow'), w.allow, { icon: 'check', bg: C.allow }),
       ],
     ],
@@ -96,7 +97,7 @@ function question(item, view, w, rest) {
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
         step > 0 ? { image: key(w.back, { icon: 'left' }), action: { do: 'back' } } : null,
         null,
-        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app' } },
+        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
         q.isMulti || view.sent?.id === item.id ? status(view, item, w, view.chosen.length > 0 ? { do: 'picked', id: item.id, chat: chat.id, count: ask.questions.length } : undefined, w.done, { icon: 'check', bg: view.chosen.length > 0 || !q.isMulti ? C.allow : C.card }) : null,
       ],
     ],
@@ -117,7 +118,7 @@ function reply(item, view, w, rest) {
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
         null,
         null,
-        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app' } },
+        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
         view.sent?.id === item.id ? status(view, item, w, undefined, '', { bg: C.allow }) : null,
       ],
     ],
@@ -127,12 +128,14 @@ function reply(item, view, w, rest) {
 
 // Asked in the app's own dialog alone: here is the way there.
 function app(item, view, w, rest) {
-  const top = said(item.chat, w.inApp, { page: view.page })
+  const { chat, ask } = item
+  const code = ask?.text ? strip(ask.text, COLUMNS, { isMono: ask.kind === 'permission', page: view.page, bg: C.card }) : null
+  const top = said(chat, chat.isAsleep ? w.asleepAsk : w.inApp, { page: view.page })
   return lay(
     [
       top.keys,
-      pad([]),
-      [rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } }, null, null, { image: key(w.app, { icon: 'window', bg: C.coral }), action: { do: 'app' } }, null],
+      code ? row(code.keys, code.pages > 1 ? { do: 'page' } : undefined) : pad([]),
+      [rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } }, null, null, { image: key(w.app, { icon: 'window', bg: C.coral }), action: { do: 'app', chat: chat.id } }, null],
     ],
     item.id,
   )
@@ -140,7 +143,7 @@ function app(item, view, w, rest) {
 
 const LOOK = { waiting: C.wait, working: C.work, failed: C.failed, done: C.done, idle: C.line }
 const label = (state, w) => ({ waiting: w.waiting, working: w.working, failed: w.failed, done: w.finished, idle: w.idle })[state]
-const tile = (chat, w, look) => key(chat.title, { dot: LOOK[chat.state], note: label(chat.state, w), ...look })
+const tile = (chat, w, look) => key(chat.title, { dot: LOOK[chat.state], note: chat.isAsleep && chat.state !== 'waiting' ? w.asleep : label(chat.state, w), ...look })
 const cloudKey = w => ({ image: key(w.cloudOff, { dot: C.failed, note: w.start }), action: { do: 'cloud' } })
 
 // These three also stand alone on any other profile.
@@ -158,7 +161,7 @@ export function limitsKey({ limits, w }) {
 // It clears the chat once the note is saved, so it asks back; bright once the chat is large enough for it.
 export function handoffKey({ chats, view, w }) {
   const chat = targetOf(chats, view)
-  const canRun = chat?.handoffAt > 0 && chat.state !== 'working' && chat.state !== 'waiting'
+  const canRun = chat?.handoffAt > 0 && !chat.isAsleep && chat.state !== 'working' && chat.state !== 'waiting'
   if (canRun && view.confirm?.chat === chat.id) return { image: key(w.sure, { bg: C.coral, note: undefined }), action: { do: 'handoff', chat: chat.id } }
   const isDue = canRun && (chat.usage?.tokens ?? 0) >= chat.handoffAt
   return { image: key(w.handoff, { icon: 'handoff', isDim: !canRun, bg: isDue ? C.coral : C.card }), ...(canRun ? { action: { do: 'handoff', chat: chat.id } } : {}) }
@@ -176,11 +179,14 @@ function home({ chats, view, w, prompts, hasWindow, cloud, limits, isLit }) {
   ]
 
   // What Claude suggests for the chosen chat stands where the person's own prompts are.
-  const offered = target?.state === 'done' && target.reply ? target.reply.options.slice(0, 4).map(o => ({ image: key(o, { dot: C.coral }), action: { do: 'prompt', chat: target.id, text: o, replyId: target.reply.id, id: `h${target.reply.id}` } })) : null
-  const own = prompts.slice(0, 4).map(p => ({ image: key(p.name, { isDim: !target }), ...(target ? { action: { do: 'prompt', chat: target.id, text: p.text, id: `p${p.name}` } } : {}) }))
+  const offered = target?.state === 'done' && target.reply && !target.isAsleep ? target.reply.options.slice(0, 4).map(o => ({ image: key(o, { dot: C.coral }), action: { do: 'prompt', chat: target.id, text: o, replyId: target.reply.id, id: `h${target.reply.id}` } })) : null
+  const canHear = target && !target.isAsleep
+  const own = prompts.slice(0, 4).map(p => ({ image: key(p.name, { isDim: !canHear }), ...(canHear ? { action: { do: 'prompt', chat: target.id, text: p.text, id: `p${p.name}` } } : {}) }))
   const second = pad(offered ?? own)
-  const isBusy = target?.state === 'working'
-  second[COLUMNS - 1] = { image: key(w.stop, { icon: 'stop', bg: isBusy ? C.deny : C.card, isDim: !isBusy }), ...(isBusy ? { action: { do: 'stop', chat: target.id } } : {}) }
+  second[COLUMNS - 1] =
+    target?.state === 'working'
+      ? { image: key(w.stop, { icon: 'stop', bg: C.deny }), action: { do: 'stop', chat: target.id } }
+      : { image: key(w.open, { icon: 'window', isDim: !target }), ...(target ? { action: { do: 'app', chat: target.id } } : {}) }
 
   const third = [
     { image: key(w.leave, { icon: 'left', isDim: true }), action: { do: 'leave' } },

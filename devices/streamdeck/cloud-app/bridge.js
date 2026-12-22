@@ -8,8 +8,11 @@ const ALIVE = `${DIR}/cloud.json`
 
 // The plugin takes a file silent for 35 s for a chat that is gone.
 const BEAT_MS = 10_000
-// A chat at work or waiting writes once a minute; one that stopped was closed with its container.
+// A chat at work or waiting writes once a minute; silent, its machine in the cloud is gone or asleep.
 const SILENT_MS = 150_000
+// The cloud puts a machine to sleep after five minutes at rest, also while the chat waits for the person. Then
+// nobody hears an answer there: only the Claude app wakes it.
+const SLEEP_MS = 5 * 60_000
 const REST_MS = 2 * 3600_000
 const FORGET_MS = 24 * 3600_000
 const ORDER_MS = 60_000
@@ -19,8 +22,9 @@ const ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' }
 const isId = id => /^[\w-]+$/.test(id)
 
 export function isLive(row, now) {
-  return now - row.savedAt < (row.state === 'working' || row.state === 'waiting' ? SILENT_MS : REST_MS)
+  return now - row.savedAt < (row.state === 'working' ? SILENT_MS : row.state === 'waiting' ? FORGET_MS : REST_MS)
 }
+export const isAsleep = (row, now) => now - row.savedAt > (row.state === 'waiting' ? SILENT_MS : SLEEP_MS)
 
 export async function createBridge({ db, fs, now = Date.now, onChange = () => {} }) {
   const rows = new Map()
@@ -77,7 +81,7 @@ export async function createBridge({ db, fs, now = Date.now, onChange = () => {}
     }
     if (!isBeat && written.get(id) === row) return
     written.set(id, row)
-    await put(path, { ...row, id, cloud: true, beat: now() })
+    await put(path, { ...row, id, cloud: true, isAsleep: isAsleep(row, now()), beat: now() })
   }
 
   const tell = () => onChange({ chats: [...rows.values()].filter(r => isLive(r, now())), sent })

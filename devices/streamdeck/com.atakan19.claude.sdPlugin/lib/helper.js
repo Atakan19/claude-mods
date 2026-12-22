@@ -38,7 +38,9 @@ export function startHelper(exe, dir) {
   }
   open()
 
-  const show = () => {
+  // A chat in the cloud has an address the Claude app opens; for one of the computer its window comes up.
+  const show = chat => {
+    if (isWindows && /^session_\w+$/.test(chat ?? '')) return void spawn('explorer.exe', [`claude://claude.ai/code/${chat}`], { stdio: 'ignore' }).on('error', () => {})
     if (!child) throw new Error('no helper')
     child.stdin.write('show\n')
   }

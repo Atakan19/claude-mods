@@ -21,7 +21,7 @@ function setup({ profile = true, lang = 'en', config = {}, cloud = null } = {}) 
     order: (id, order) => s.orders.push([id, order]),
     config: () => ({ autoSwitch: true, prompts: [{ name: 'Go on', text: 'Go on.' }], ...config }),
     cloud: () => cloud,
-    helper: { hasWindow: () => true, show: () => s.clicks.push('show'), openCloud: () => s.clicks.push('cloud'), window: c => s.clicks.push(c) },
+    helper: { hasWindow: () => true, show: chat => s.clicks.push(`show ${chat}`), openCloud: () => s.clicks.push('cloud'), window: c => s.clicks.push(c) },
   })
   const place = { event: 'willAppear', action: 'com.atakan19.claude.key', device: 'd' }
   const each = fn => Array.from({ length: 15 }, (_, i) => fn(i))
@@ -134,6 +134,10 @@ test('the Claude key blinks when something waits, and a press opens it; answered
   s.chats = [chat()]
   s.wait(250)
   assert.equal(s.shows(9), 'Stop')
+  s.chats = [chat({ state: 'done' })]
+  s.wait(700)
+  s.press(9)
+  assert.deepEqual(s.clicks, ['show a'])
 })
 
 test("put off for later it stops blinking and stays at its chat; the turn's suggested answers", () => {
@@ -184,6 +188,23 @@ test('home: prompts and Stop go to the chat chosen among all sessions', () => {
   s.chats = []
   s.wait(250)
   assert.equal(s.shows(2), '5 h 63% 7 days 28%')
+})
+
+test('a chat asleep still blinks, but is answered in the app: nothing is sent to it', () => {
+  const s = setup({ config: { autoSwitch: false } })
+  s.chats = [chat({ id: 'session_1', cloud: true, isAsleep: true, state: 'waiting', asks: [permission] })]
+  s.wait(700)
+  s.press(0)
+  assert.match(s.screen(), /fell asleep.* rm -rf dist/)
+  assert.doesNotMatch(s.screen(), /Allow/)
+  s.wait(700)
+  s.press(13)
+  assert.deepEqual(s.clicks, ['show session_1'])
+  s.chats = [chat({ id: 'session_1', cloud: true, isAsleep: true, state: 'done', handoffAt: 1, reply: { id: 'r', text: 'Merge?', options: ['Yes', 'No'] } })]
+  s.wait(700)
+  assert.deepEqual([0, 1, 5].map(s.shows), ['', 'site asleep', 'Go on'])
+  for (const i of [4, 4, 5]) s.press(i)
+  assert.deepEqual(s.orders, [])
 })
 
 test('handoff wants a second press, and only at a chat at rest', () => {

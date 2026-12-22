@@ -14,12 +14,12 @@ A profile **Claude** for the Stream Deck with 5 × 3 keys, for Stream Deck 7.1 o
 
 | What is there | What the keys show |
 | --- | --- |
-| the start page | the Claude key, the chosen chat, the limits, its context, Handoff, four prompts of your own (or the answers Claude suggests), Stop |
+| the start page | the Claude key, the chosen chat, the limits, its context, Handoff, four prompts of your own (or the answers Claude suggests), Stop while it works, else a key that opens it in the Claude app |
 | all chats | every chat with its state, the waiting ones first. A press opens what it waits for, or makes it the chosen one |
 | a permission | whose chat it is, what Claude wants to do, and below it the whole call; Allow, Always allow (where Claude Code offers it), Deny |
 | a question | the question above, its choices below. Hold a choice to read what it means. Of several choices, press all you want, then Done. Several questions come one after the other, with Back |
 | a suggested answer | the answers Claude proposes at the end of a turn |
-| something only the app can answer | that it waits there, and a key that brings the Claude window to the front |
+| something only the app can answer | that it waits there, and a key that opens the chat in the Claude app |
 
 A press counts only once the keys stood still for 0.6 seconds, so new keys cannot catch a finger already on its way. If an answer did not arrive, the keys say so.
 
@@ -44,6 +44,8 @@ A chat in the cloud cannot reach your computer. The app in `streamdeck/cloud-app
 1. Have Claude create an artifact named **Claude Deck** from the two files `index.html` and `bridge.js` in that folder, with the capabilities `db` and `desktop`. Keep it private.
 2. Open it in the Claude desktop app, install it as an app, open that and press **Verbinden** (connect). It asks for access to your files and uses only the folder `.claude-deck`.
 3. Leave it running; its window may be minimized. It closes with the Claude app; the home screen of the keys then says that the cloud is off, and a press there opens it again.
+
+The cloud puts a chat's machine to sleep after about five minutes at rest, also while it waits for you. Until then the keys answer it; after that they say that it sleeps, and one press opens that chat in the Claude app, where any answer wakes it.
 
 The app's own words are German so far.
 
