@@ -6,8 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- **tidy** 0.3.2: a chat that another chat started no longer offers to archive itself, and a chat that runs others does not connect to your computer, so their messages to it need no approval. PowerShell commands on your computer stay short and plain, because one that cannot be fully checked always asks.
 - **tidy** 0.3.1: cloud sessions ask for your computer only when you want something done there or the task cannot be finished without it, no longer for a check before a merge.
-- **repository**: `.claude/settings.json` lets Claude merge this repository's pull requests in auto mode without asking.
+- **repository**: `.claude/settings.json` allows merging this repository's pull requests without asking, on a computer where the folder is trusted. Cloud sessions ignore it.
 - **cockpit** 0.8.0: a sound is all that tells of the end of a turn. The cards at the lower right of the pane and the toasts are gone (this chat and others done, waiting or failed; cache; 5h limit; handoff hint; only a `/handoff` that failed still says so), and with them Haiku's sentence, the sound for a permission or a question, and the options `cards`, `approve`, `explain` and `toasts`. Other cloud chats are still heard in the open one; the band still shows context, limit, cache and the handoff hint.
 - **cockpit** 0.7.1: the cards stand at the lower edge of the pane and move down when one goes. A click on a cloud chat's card opens the chat and takes the card away.
 - **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.

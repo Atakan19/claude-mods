@@ -1,6 +1,6 @@
 {
   "name": "tidy",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "House rules for every session: working on its own, finished worktrees and chats, pull requests, use of your computer",
   "author": { "name": "Atakan19" },
   "userConfig": {
