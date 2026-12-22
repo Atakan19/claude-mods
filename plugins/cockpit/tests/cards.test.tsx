@@ -5,14 +5,15 @@ import { cardOf } from '../hooks/chats'
 
 const T0 = 1_800_000_000_000
 const chat = (state: 'waiting' | 'done' | 'failed', more = {}) => ({ id: 'x', title: 'shop', state, at: 0, ...more })
-const props = { maxColumns: 12, floatRows: 40, floatColumns: 90, isWorking: false, view: {} }
+const props = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 30, bodyColumns: 90, scroll: { offset: 0, bodyRows: 30 }, view: {} }
+const row = { plugin: 'cockpit', component: 'AbovePrompt', surface: 'desktop', props } as const
 
-test('each kind of news is a card of its own, and a long call has no buttons', () => {
-  expect(cardOf(chat('done', { text: 'Fixed it.' }), 1)).toMatchObject({ kind: 'done', text: 'Fixed it.' })
-  expect(cardOf(chat('failed'), 1).kind).toBe('failed')
-  expect(cardOf(chat('waiting'), 1).askId).toBeUndefined()
+test('a card is for what can be pressed or failed; the toast alone tells the rest', () => {
+  expect(cardOf(chat('done', { text: 'Fixed it.' }), 1)).toBe(null)
+  expect(cardOf(chat('failed'), 1)?.kind).toBe('failed')
+  expect(cardOf(chat('waiting'), 1)).toBe(null)
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'ls' } }), 1)).toMatchObject({ kind: 'waiting', code: 'ls', askId: 'q' })
-  expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'x'.repeat(900) } }), 1).askId).toBeUndefined()
+  expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'x'.repeat(900) } }), 1)).toBe(null)
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'question', tool: 'AskUserQuestion', text: 'Tea?', options: ['Yes', 'No'] } }), 1)).toMatchObject({ kind: 'question', options: ['Yes', 'No'] })
 })
 
@@ -45,58 +46,53 @@ function engine(on: On, toasts: string[], prompts: string[], store: Map<string, 
   })
 }
 
-test('another chat is answered from its floating card; the toast speaks only where none floats', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
+test('another chat is answered from the row over the message box, a toast announces it', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
   const clock = mock.clock(on, { now: T0 })
   const store = new Map<string, unknown>([['chat:other', { title: 'shop', state: 'working', at: T0 }]])
   const toasts: string[] = []
   engine(on, toasts, [], store)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await clock.advance(3_000)
-  const cell = await $.ui.mount({ plugin: 'cockpit', component: 'BesidePrompt', surface: 'desktop', props })
+  const band = await $.ui.mount(row)
   store.set('chat:other', { title: 'shop', state: 'waiting', at: T0, ask: { id: 'q1', kind: 'permission', tool: 'Bash', text: 'rm -r dist', explain: 'Deletes the folder dist.' } })
   await clock.advance(3_000)
-  expect(toasts).toEqual([])
-  expect(await cell.find({ type: 'Text', text: 'shop: permission needed' })).toBeTruthy()
-  expect(await cell.find({ type: 'Text', text: 'rm -r dist' })).toBeTruthy()
-  const click = async () => {
-    await cell.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'chat:other/allow' })
-    await cell.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'chat:other/allow' })
-  }
-  // A click meant for what was there before the card came does nothing.
-  await click()
+  expect(toasts).toEqual(['“shop” is waiting for you'])
+  expect(await band.find({ type: 'Text', text: 'shop: permission needed' })).toBeTruthy()
+  expect(await band.find({ type: 'Text', text: 'rm -r dist' })).toBeTruthy()
+  // A click meant for what was there before the row came does nothing.
+  await band.press({ key: 'chat:other/allow' })
   expect(store.has('answer:q1')).toBe(false)
-  await cell.advance(700)
-  await click()
+  await clock.advance(600)
+  await band.press({ key: 'chat:other/allow' })
   expect((store.get('answer:q1') as { value: string }).value).toBe('allow')
-  expect(await cell.find({ type: 'Text', text: 'rm -r dist' })).toBeFalsy()
-  // This chat asks something: the app takes the cell away, so the next news is a toast.
-  await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
-  store.set('chat:third', { title: 'docs', state: 'waiting', at: T0 })
+  expect(await band.find({ type: 'Text', text: 'rm -r dist' })).toBeFalsy()
+  // Answered over there meanwhile: the row goes by itself.
+  store.set('chat:third', { title: 'docs', state: 'waiting', at: T0, ask: { id: 'q2', kind: 'question', tool: 'AskUserQuestion', text: 'Tea?', options: ['Yes', 'No'] } })
   await clock.advance(3_000)
-  expect(toasts).toContain('“docs” is waiting for you')
-  await cell.unmount()
+  expect(await band.find({ type: 'Text', text: 'Tea?' })).toBeTruthy()
+  store.set('chat:third', { title: 'docs', state: 'working', at: T0 })
+  await clock.advance(3_000)
+  expect(await band.find({ type: 'Text', text: 'Tea?' })).toBeFalsy()
+  await band.unmount()
 })
 
-test('a failed turn stands out and goes on at a press; a done one says what came of it', { options: { language: 'en', pane: false, sounds: false, otherChats: false } }, async ($, on) => {
+test('a failed turn stays with its reason and goes on at a press; a done one says what came of it', { options: { language: 'en', pane: false, sounds: false, otherChats: false } }, async ($, on) => {
   const clock = mock.clock(on, { now: T0 })
   const toasts: string[] = []
   const prompts: string[] = []
   engine(on, toasts, prompts, new Map())
   on('model.complete', () => ({ value: { isAnswered: true, text: 'The start page is\nrebuilt.' } }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  const cell = await $.ui.mount({ plugin: 'cockpit', component: 'BesidePrompt', surface: 'desktop', props })
+  const band = await $.ui.mount(row)
   await $.turn.complete({ turnId: '1', reason: 'error', answer: 'API Error: 529', isAborted: false, durationMs: 1_000 } as never)
   await clock.advance(1)
-  expect(await cell.find({ type: 'Text', text: 'API Error: 529' })).toBeTruthy()
-  await cell.advance(700)
-  await cell.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'own/retry' })
-  await cell.pointer({ type: 'up', x: 1, y: 0, button: 'left', in: 'own/retry' })
+  expect(await band.find({ type: 'Text', text: 'API Error: 529' })).toBeTruthy()
+  await clock.advance(600)
+  await band.press({ key: 'own/retry' })
   expect(prompts).toEqual(['Please continue where you left off.'])
+  expect(await band.find({ type: 'Text', text: 'API Error: 529' })).toBeFalsy()
   await $.turn.complete({ turnId: '2', reason: 'answer', answer: 'Long story', isAborted: false, durationMs: 40_000 } as never)
   await clock.advance(1)
-  expect(await cell.find({ type: 'Text', text: 'The start page is rebuilt.' })).toBeTruthy()
-  await clock.advance(10_000)
-  expect(await cell.find({ type: 'Text', text: 'Claude is done' })).toBeFalsy()
-  expect(toasts).toEqual([])
-  await cell.unmount()
+  expect(toasts).toEqual(['Claude failed', 'Claude is done: The start page is rebuilt.'])
+  await band.unmount()
 })

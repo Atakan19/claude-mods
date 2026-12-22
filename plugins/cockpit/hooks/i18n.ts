@@ -16,10 +16,9 @@ const de = {
   chatDone: (title: string) => `„${title}“ ist fertig`,
   chatFailed: (title: string) => `„${title}“ ist gescheitert`,
   chatUntitled: 'Ein anderer Chat',
-  // floating cards
+  // cards over the message box
   cardWaits: (title: string) => `${title}: Freigabe nötig`,
   cardAsks: (title: string) => `${title} fragt`,
-  cardAnswerThere: 'Antworten kannst du in dem Chat.',
   cardRetry: 'Weitermachen',
   cardRetryPrompt: 'Mach bitte dort weiter, wo du abgebrochen bist.',
   cardError: 'Die Anfrage brach mit einem Fehler ab (Limit, Verbindung oder voller Kontext).',
@@ -179,7 +178,6 @@ const en: typeof de = {
   chatUntitled: 'Another chat',
   cardWaits: title => `${title}: permission needed`,
   cardAsks: title => `${title} asks`,
-  cardAnswerThere: 'You can answer in that chat.',
   cardRetry: 'Continue',
   cardRetryPrompt: 'Please continue where you left off.',
   cardError: 'The request ended with an error (limit, connection or a full context).',

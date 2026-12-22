@@ -23,7 +23,7 @@
     "spinner": { "type": "boolean", "title": "Spinner", "description": "Add the tool count to the working line", "default": true },
     "sounds": { "type": "boolean", "title": "Sounds", "description": "Play a sound when Claude is done, needs you, or fails", "default": true },
     "approve": { "type": "boolean", "title": "Permission and question cards", "description": "Answer Claude's permission prompts and questions from a card beside the chat (desktop app); the app's own dialog stays", "default": true },
-    "cards": { "type": "boolean", "title": "Floating cards", "description": "Draw the notices as cards over the chat's top right corner, one look per kind (desktop app); off, they are plain toasts", "default": true },
+    "cards": { "type": "boolean", "title": "Rows over the message box", "description": "Answer another chat's permission or question from the open chat, and go on after a failed turn (desktop app); off, toasts alone tell of them", "default": true },
     "explain": { "type": "boolean", "title": "Haiku's sentence", "description": "Let Haiku say in one sentence what a call would do and what a long turn came to (a small request each)", "default": true },
     "otherChats": { "type": "boolean", "title": "Other chats", "description": "In the open chat, say when another one waits for you, is done or failed (desktop app)", "default": true },
     "handoffAtK": { "type": "number", "title": "Handoff hint at k tokens", "description": "From this context size (thousands of tokens, 200 = 200k) the band recommends /handoff and one toast says so; nothing runs until you type it. 0 is off", "default": 200, "min": 0, "max": 1000 },

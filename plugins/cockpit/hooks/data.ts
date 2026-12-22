@@ -1,13 +1,13 @@
 import type { EngineInterface, On, SessionUsage, TurnCompleteInput } from 'claude-code'
 
-import type { Card, Env, GitFile, Live, Turn } from '../types'
+import type { Env, GitFile, Live, Turn } from '../types'
 import { cacheLeft, cacheTtlMs, k, modelName, span } from './format'
 import { retitlePane, startPane } from './pane'
 import { clearDonePlan, LIST_TOOLS, nudgeIfStuck, startPlanTool } from './plan'
 import { FOLD_MS } from './progress'
 import { askOver } from './ask'
 import { oneLine, sumUp } from './brief'
-import { canFloat, dropCard, patchCard, showCard } from './cards'
+import { dropCard, showCard } from './cards'
 import { noteOwnText, startChats } from './chats'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
@@ -132,28 +132,26 @@ async function noteShell($: EngineInterface, description: string | undefined, id
   await addShell($, { id, title: description || 'Shell', startedAt: await $.clock.now(), endedAt: null })
 }
 
-// The sound when it is on, and a card too: the person may have no speakers on. A toast where no card floats.
-export async function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: boolean, toasts: boolean, text = ALERT[kind](), card?: Card) {
+// The sound when it is on, and a toast too: the person may have no speakers on.
+export function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: boolean, toasts: boolean, text = ALERT[kind]()) {
   if (sounds) play($, kind)
-  if (!toasts) return
-  if (card && canFloat()) return showCard($, card)
-  $.ui.toast(text, { timeoutMs: 10_000 })
+  if (toasts) $.ui.toast(text, { timeoutMs: 10_000 })
 }
 
-// This chat's own turn is over: a card says how it went, after a long turn with Haiku's sentence on what came of it.
+// This chat's own turn is over: the toast says so, after a long turn with Haiku's sentence on what came of it.
+// A failed one stays over the message box with its reason, to go on from there.
 const OWN_CARD = 'own'
 const LONG_TURN_MS = 30_000
 async function sayEnd($: EngineInterface, e: TurnCompleteInput, sounds: boolean, toasts: boolean, otherChats: boolean) {
-  const isDone = e.reason === 'answer'
-  const why = e.reason === 'refusal' ? e.refusal.explanation || t().cardRefused : e.answer.trim() || t().cardError
-  const at = await $.clock.now()
-  const card: Card = isDone ? { id: OWN_CARD, kind: 'done', title: t().done, at } : { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at }
-  await alert($, isDone ? 'done' : 'error', sounds, toasts, undefined, card)
-  if (!isDone || e.durationMs < LONG_TURN_MS || e.answer.trim() === '') return
-  const text = await sumUp($, e.answer)
-  if (text === '') return
-  await patchCard($, OWN_CARD, { text })
-  if (otherChats) await noteOwnText($, text)
+  if (e.reason !== 'answer') {
+    alert($, 'error', sounds, toasts)
+    const why = e.reason === 'refusal' ? e.refusal.explanation || t().cardRefused : e.answer.trim() || t().cardError
+    return showCard($, { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at: await $.clock.now() })
+  }
+  if (sounds) play($, 'done')
+  const text = e.durationMs < LONG_TURN_MS || e.answer.trim() === '' ? '' : await sumUp($, e.answer).catch(() => '')
+  alert($, 'done', false, toasts, text ? `${t().done}: ${text}` : t().done)
+  if (text && otherChats) await noteOwnText($, text)
 }
 
 // What fills the context, counted locally ('summary': no request is made).

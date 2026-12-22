@@ -2,7 +2,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Card } from '../types'
 import { oneLine } from './brief'
-import { dropCard, MAX_CODE, patchCard } from './cards'
+import { dropCard, MAX_CODE, patchCard, showCard } from './cards'
 import { alert } from './data'
 import { t } from './i18n'
 import { getCards } from './state'
@@ -126,17 +126,16 @@ async function fromStore($: EngineInterface, now: number): Promise<Chat[]> {
 }
 
 const cardId = (c: Chat) => `chat:${c.id}`
-// A chat's news as a card; with an offer its buttons answer the chat from here.
-export function cardOf(c: Chat, at: number): Card {
+// A chat's news as a card where there is something to press or it failed; the toast alone tells the rest.
+export function cardOf(c: Chat, at: number): Card | null {
   const title = c.title || t().chatUntitled
   const base = { id: cardId(c), at }
-  if (c.state === 'done') return { ...base, kind: 'done', title: t().chatDone(title), ...(c.text ? { text: c.text } : {}) }
-  if (c.state !== 'waiting') return { ...base, kind: 'failed', title: t().chatFailed(title), ...(c.text ? { text: c.text } : {}) }
-  const ask = c.ask
-  if (ask?.kind === 'question') return { ...base, kind: 'question', title: t().cardAsks(title), text: ask.text, ...(ask.options ? { askId: ask.id, options: ask.options } : {}) }
+  if (c.state === 'failed') return { ...base, kind: 'failed', title: t().chatFailed(title), ...(c.text ? { text: c.text } : {}) }
+  const ask = c.state === 'waiting' ? c.ask : undefined
+  if (!ask) return null
+  if (ask.kind === 'question') return ask.options ? { ...base, kind: 'question', title: t().cardAsks(title), text: ask.text, askId: ask.id, options: ask.options } : null
   // A long call is read where it is asked.
-  if (ask && ask.text.length <= MAX_CODE) return { ...base, kind: 'waiting', title: t().cardWaits(title), text: ask.explain || ask.tool, code: ask.text, askId: ask.id }
-  return { ...base, kind: 'waiting', title: t().chatWaits(title), text: [ask?.explain ?? c.text, t().cardAnswerThere].filter(Boolean).join(' · ') }
+  return ask.text.length <= MAX_CODE ? { ...base, kind: 'waiting', title: t().cardWaits(title), text: ask.explain || ask.tool, code: ask.text, askId: ask.id } : null
 }
 
 // The person pressed a button on a card: the chat that asked fetches the answer from the store.
@@ -153,8 +152,10 @@ async function tell($: EngineInterface, found: Chat[], sounds: boolean, toasts: 
   for (const [i, c] of found.entries()) {
     const kind = c.state === 'waiting' ? 'decision' : c.state === 'failed' ? 'error' : 'done'
     const say = c.state === 'waiting' ? t().chatWaits : c.state === 'failed' ? t().chatFailed : t().chatDone
-    // Several at once: a card each, one sound.
-    await alert($, kind, sounds && i === 0, toasts, say(c.title || t().chatUntitled), cardOf(c, at))
+    const card = cardOf(c, at)
+    // Several at once: a toast each, one sound.
+    alert($, kind, sounds && i === 0, toasts, say(c.title || t().chatUntitled) + (c.text && !card ? `: ${c.text}` : ''))
+    if (card) await showCard($, card)
   }
 }
 
@@ -164,8 +165,7 @@ async function follow($: EngineInterface, chats: Chat[]) {
     const c = chats.find(one => cardId(one) === card.id)
     if (!c) continue
     const next = cardOf(c, card.at)
-    const isWait = card.kind === 'waiting' || card.kind === 'question'
-    if (c.state === 'working' || (isWait && c.state !== 'waiting')) await dropCard($, card.id)
+    if (!next) await dropCard($, card.id)
     else if (JSON.stringify(next) !== JSON.stringify(card)) await patchCard($, card.id, next)
   }
 }

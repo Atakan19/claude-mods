@@ -2,11 +2,11 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { Question } from '../types'
 import { explainCall } from './brief'
-import { MAX_CODE, setFloat } from './cards'
+import { MAX_CODE } from './cards'
 import { ANSWER_EVERY, noteOwnState, offerAsk, takeAnswer } from './chats'
 import { alert } from './data'
 import { t } from './i18n'
-import { C } from './look'
+import { C, noticeSvg } from './look'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
 
 // Claude waits for the person: a permission prompt or a question gets a card beside the chat that answers it,
@@ -82,7 +82,7 @@ async function say($: EngineInterface, text: string, sounds: boolean, toasts: bo
   const now = await $.clock.now()
   if (now - saidAt < REPEAT_MS) return
   saidAt = now
-  await alert($, 'decision', sounds, toasts, text)
+  alert($, 'decision', sounds, toasts, text)
 }
 
 async function settle($: EngineInterface, id: string, value?: string) {
@@ -115,8 +115,6 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
   on('session.state', async ($, e, next) => {
     if (otherChats) void noteOwnState($, e.status).catch(() => {})
     isWaiting = e.status === 'waiting'
-    // While this chat asks, the app takes the floating cards away.
-    if (isWaiting) setFloat(false)
     waits += 1
     const mine = waits
     if (isWaiting) {
@@ -220,14 +218,13 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
   on('ui.render', { component: 'Pane', requestId: /^cockpit-ask-/ }, async ($, e, next) => {
     const ask = (await getAsks($)).find(a => a.id === e.requestId)
     if (!ask) return next(e)
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Text, Button } = ui
     const id = ask.id
-    const chip = (mark: string, color: string, title: string) => (
+    const head = (kind: 'waiting' | 'question', title: string) => (
       <Box flexDirection="row" gap={1} alignItems="center">
-        <Box backgroundColor={color} paddingX={1} flexShrink={0}>
-          <Text bold color="#ffffff">{mark}</Text>
-        </Box>
-        <Text bold>{title}</Text>
+        {'Svg' in ui ? <ui.Svg source={noticeSvg(kind)} alt="" width={16} height={20} /> : null}
+        <Text weight="medium">{title}</Text>
       </Box>
     )
     if (ask.questions) {
@@ -241,10 +238,10 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
       }
       return (
         <Box flexDirection="column" gap={1} paddingX={1}>
-          {chip('?', C.chat, ask.questions.length > 1 ? t().askStep(given.length + 1, ask.questions.length) : t().needsAnswer)}
+          {head('question', ask.questions.length > 1 ? t().askStep(given.length + 1, ask.questions.length) : t().needsAnswer)}
           <Text>{q.question}</Text>
           {q.options.map((o, i) => (
-            <Box key={`o${given.length}-${i}`} flexDirection="column" borderStyle="round" borderColor={C.chat} paddingX={1}>
+            <Box key={`o${given.length}-${i}`} flexDirection="column" gap="xs">
               <Button key={`pick${given.length}-${i}`} label={o.label} onPress={() => pick(q.options[i]!.label)} />
               {o.description ? <Text dimColor>{o.description}</Text> : null}
             </Box>
@@ -255,14 +252,14 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
     }
     return (
       <Box flexDirection="column" gap={1} paddingX={1}>
-        {chip('!', C.warn, t().askWants(ask.by ?? 'Claude', ask.tool))}
+        {head('waiting', t().askWants(ask.by ?? 'Claude', ask.tool))}
         {ask.explain ? <Text>{ask.explain}</Text> : null}
-        <Box mono borderStyle="round" borderColor={C.warn} paddingX={1}>
+        <Box mono backgroundColor={C.card} borderStyle="round" borderColor={C.line} paddingX={1}>
           <Text>{ask.text}</Text>
         </Box>
         <Box flexDirection="row" gap={1}>
-          <Button key="allow" variant="primary" label={t().askAllow} onPress={() => settle($, id, 'allow')} />
           <Button key="deny" label={t().askDeny} onPress={() => settle($, id, 'deny')} />
+          <Button key="allow" variant="primary" label={t().askAllow} onPress={() => settle($, id, 'allow')} />
         </Box>
         <Text dimColor>{t().askNote}</Text>
       </Box>

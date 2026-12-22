@@ -12,7 +12,7 @@
 - 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history. Close it and it stays closed until you type `/cockpit`
 - 🧾 **Reply line** under each reply: duration, tool calls, context added, cache hit rate
 - 🔔 **Sounds and toasts** when Claude is done, needs you (and what for) or fails
-- 💬 **Your other chats** (desktop app): a card over the chat's top right corner says when another chat waits for you, is done or failed. One on the same computer is answered right there: allow, deny, or pick an answer
+- 💬 **Your other chats** (desktop app): a toast says when another chat waits for you, is done or failed. One on the same computer is answered right here, over the message box: allow, deny, or pick an answer
 - ✋ **Permission and question cards** (desktop app): what Claude asks, beside the chat, answered with one press; Haiku says in one sentence what the call would do
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
@@ -67,7 +67,7 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `sounds`, `toasts` | on | the sound and the toast when Claude is done, waits or fails |
 | `otherChats` | on | in the open chat, say when another of your chats waits, is done or failed (desktop app) |
 | `approve` | on | the cards that answer a permission prompt or a question (desktop app), from another chat of the computer too |
-| `cards` | on | the cards over the chat's top right corner; off, the same news comes as plain toasts |
+| `cards` | on | the rows over the message box: another chat's permission or question, a failed turn; off, toasts alone tell of them |
 | `explain` | on | Haiku's sentence on what a call would do and what a turn over 30 seconds came to; a small request each, counted in your usage |
 | `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff` (one toast too); `0` turns the hint and the command off |
 
@@ -115,8 +115,8 @@ With `planTool` on, Claude also gets a `progress` tool: for a job in stages it o
 | Sounds | | a sound when Claude is done, needs you (a permission dialog, a question) or fails |
 | Permission card | a tab beside the chat | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for plans, or for calls too long to show in full |
 | Question card | a tab beside the chat | Claude's question with its choices, one press each; several questions come one after the other. Your own words, and questions with several choices at once, go into the app's dialog |
-| Floating cards | the chat's top right corner | done (green, gone after 10 seconds), failed (red, with the reason and Continue), another chat's permission (amber, with the whole call, Allow and Deny) or question (violet, with its choices). A button hears a press only after 0.7 seconds, so a card cannot catch a click meant for something else |
-| Toasts | in the chat | where no card floats: Claude done, waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
+| Notice rows | over the message box | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. A row stays until it is answered, closed or over. Its buttons hear a press only after 0.6 seconds, so a new row cannot catch a click meant for something else |
+| Toasts | in the chat | Claude done (after a long turn with one sentence on what came of it), waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); 5 minutes before the cache lapses; the 5h limit reaching 90% |
 
 </details>
 
@@ -131,7 +131,7 @@ Fork it, or copy the folder. Each part lives in a file of its own under `hooks/`
 | `band.tsx`, `pills.ts`, `progress.ts` | the band, its pills, the plan bars and agent strips |
 | `pane.tsx` | the pane and its tabs |
 | `plan.ts`, `reply.tsx`, `spinner.ts` | the task list reader, the reply line, the working line |
-| `cards.tsx`, `press.tsx` | the cards over the chat's corner and their buttons |
+| `cards.tsx` | the rows over the message box and their buttons |
 | `chats.ts` | the news of your other chats, and the answers to them |
 | `ask.tsx` | what Claude waits for: the permission card, the question card, the toast |
 | `brief.ts` | Haiku's sentence |
@@ -153,8 +153,7 @@ claude --plugin-dir .
 
 - The cache lifetime is inferred: 1 hour on a subscription, 5 minutes on an API key. Mods cannot read the real one.
 - The app shows a mod's toasts only for the chat you have open, so that chat speaks for the others, up to 10 seconds late. A cloud chat knows all your cloud chats and the local ones with Remote Control on; a local chat knows the other local chats of that computer, named by their folder. While no chat is open, or the open one's cloud machine is asleep, nothing is said.
-- Only chats of the same computer can be answered from another one. A cloud chat's machine shares nothing with the others, so its card says what it waits for and you answer in that chat.
-- While the open chat itself asks you something, the app hides the floating cards; news of other chats comes as a toast then.
+- Only chats of the same computer can be answered from another one. A cloud chat's machine shares nothing with the others, so its toast says what it waits for and you answer in that chat.
 - The reply line is matched to its turn by text: two identical replies show the newer line.
 - Right after `/compact` the context size is Claude Code's local estimate; the next reply brings the exact one.
 - Figures appear after the first reply; the turn history starts over when the mod reloads.

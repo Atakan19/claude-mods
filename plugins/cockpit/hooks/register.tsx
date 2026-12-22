@@ -20,7 +20,8 @@ export const register: Register = (on, options) => {
   // A hint only: past the size the band recommends /handoff, and the person decides when.
   if (handoffAt > 0) registerHandoff(on)
   registerAsk(on, options.toasts !== false, options.sounds !== false, options.approve !== false, otherChats)
-  if (options.toasts !== false && options.cards !== false) registerCards(on)
+  // Before the band, so its rows stand over the pills.
+  if (options.cards !== false) registerCards(on)
   if (options.plan !== false) registerPlan(on)
   // Off by default: the tool's description costs tokens on every request.
   if (options.planTool === true) registerPlanTool(on)
