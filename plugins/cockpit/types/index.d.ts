@@ -101,19 +101,8 @@ export type Plan = { title: string; steps: Step[]; startedAt: number; idle?: num
 export type ToolPlan = Plan & { id: string }
 
 // Where /handoff stands: watching for the size, saving the note, or clearing. `armed` is off after a
-// handoff until the context drops below the size; `toasted` once the one toast was shown.
-export type HandoffState = { phase: 'watching' | 'saving' | 'finishing'; mode: 'clear' | 'compact'; armed: boolean; toasted: boolean }
-
-// A question of Claude's as the card draws it.
-export type Question = { question: string; options: { label: string; description?: string }[] }
-
-// What waits for the person, shown as a card beside the chat: the pane's id, the tool, everything it was called
-// with, and which agent asks; `explain` is Haiku's sentence. A question has its choices, `answers` the ones taken.
-export type Ask = { id: string; tool: string; text: string; by?: string; explain?: string; questions?: Question[]; answers?: string[] }
-
-// A card at the foot of the pane. `askId` names the ask of another chat of this computer its buttons answer,
-// `url` is the page of a cloud chat.
-export type Card = { id: string; kind: 'failed' | 'waiting' | 'question'; title: string; at: number; text?: string; code?: string; askId?: string; options?: string[]; canRetry?: boolean; url?: string }
+// handoff until the context drops below the size.
+export type HandoffState = { phase: 'watching' | 'saving' | 'finishing'; mode: 'clear' | 'compact'; armed: boolean }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -139,8 +128,6 @@ declare module 'claude-code' {
       goals: Goal[]
       repoOpen: boolean
       handoff: HandoffState
-      asks: Ask[]
-      cards: Card[]
     }
   }
 }

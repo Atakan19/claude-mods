@@ -71,7 +71,7 @@ export function registerHandoff(on: On) {
 }
 
 // The main loop's turn ended; called from the one turn.complete hook in data.ts.
-export async function handoffAfterTurn($: EngineInterface, e: { reason: string; isAborted: boolean }, used: number, threshold: number, toasts: boolean) {
+export async function handoffAfterTurn($: EngineInterface, e: { reason: string; isAborted: boolean }, used: number, threshold: number) {
   if (threshold === 0) return
   const h = await getHandoff($)
   if (h.phase === 'saving') {
@@ -79,7 +79,7 @@ export async function handoffAfterTurn($: EngineInterface, e: { reason: string; 
       await setHandoff($, { phase: 'watching' })
       return
     }
-    await setHandoff($, { phase: 'finishing', armed: false, toasted: false })
+    await setHandoff($, { phase: 'finishing', armed: false })
     // The command runs after this hook, once the session is idle.
     $.clock.after(0, () => {
       void finish($, h.mode)
@@ -87,11 +87,6 @@ export async function handoffAfterTurn($: EngineInterface, e: { reason: string; 
         .finally(() => void setHandoff($, { phase: 'watching' }))
     })
   } else if (h.phase === 'watching' && !e.isAborted) {
-    if (used < threshold) {
-      if (!h.armed || h.toasted) await setHandoff($, { armed: true, toasted: false })
-    } else if (h.armed && !h.toasted && toasts) {
-      await setHandoff($, { toasted: true })
-      $.ui.toast(t().handoffHint(Math.round(used / 1000)), { timeoutMs: 10_000 })
-    }
+    if (used < threshold && !h.armed) await setHandoff($, { armed: true })
   }
 }
