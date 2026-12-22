@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Activity, AgentRow, Ask, Card, Env, Goal, HandoffState, Live, Plan, Running, SessionEvent, Shell, Subchat, ToolPlan, Touch, Turn } from '../types'
+import type { Activity, AgentRow, Env, Goal, HandoffState, Live, Plan, Running, SessionEvent, Shell, Subchat, ToolPlan, Touch, Turn } from '../types'
 
 export const PANE = 'cockpit'
 // The history, opened as a dialog from the pane.
@@ -37,28 +37,12 @@ const touches = atom({ plugin: 'cockpit', key: 'touches' } as const, [])
 const activity = atom({ plugin: 'cockpit', key: 'activity' } as const, [])
 const events = atom({ plugin: 'cockpit', key: 'events' } as const, [])
 const goals = atom({ plugin: 'cockpit', key: 'goals' } as const, [])
-const handoff = atom({ plugin: 'cockpit', key: 'handoff' } as const, { phase: 'watching', mode: 'clear', armed: true, toasted: false })
+const handoff = atom({ plugin: 'cockpit', key: 'handoff' } as const, { phase: 'watching', mode: 'clear', armed: true })
 export async function getHandoff($: EngineInterface) {
   return read($, handoff)
 }
 export async function setHandoff($: EngineInterface, patch: Partial<HandoffState>) {
   await update($, handoff, h => ({ ...h, ...patch }))
-}
-// The permission cards on screen, one pane each.
-const asks = atom({ plugin: 'cockpit', key: 'asks' } as const, [])
-export async function getAsks($: EngineInterface) {
-  return read($, asks)
-}
-export async function setAsks($: EngineInterface, fn: (prev: Ask[]) => Ask[]) {
-  await update($, asks, fn)
-}
-// The cards at the foot of the pane, the newest first.
-const cards = atom({ plugin: 'cockpit', key: 'cards' } as const, [])
-export async function getCards($: EngineInterface) {
-  return read($, cards)
-}
-export async function setCards($: EngineInterface, fn: (prev: Card[]) => Card[]) {
-  await update($, cards, fn)
 }
 // Whether the repo card's details are folded open.
 const repoOpen = atom({ plugin: 'cockpit', key: 'repoOpen' } as const, false)

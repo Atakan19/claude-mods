@@ -2,7 +2,7 @@ import type { EngineInterface } from 'claude-code'
 
 // The sounds and the way they play come from zycck's plan-progress (MIT, see NOTICE):
 // the engine's player first, PowerShell on Windows, where the engine's player can stay silent.
-export function play($: EngineInterface, name: 'decision' | 'error' | 'done') {
+export function play($: EngineInterface, name: 'error' | 'done') {
   const file = `${$.plugin.root}/sounds/${name}.wav`.replace(/\//g, '\\')
   // The path goes in through the environment: a quote in it would end the command's string.
   const viaPowerShell = () =>
