@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **tidy** 0.3.0: two changes for fewer questions. `independent`: Claude takes the obvious next step instead of asking, and asks only for real decisions and before anything hard to undo. `merge`: Claude merges its own pull request once everything is green (default `green`; `ask` keeps the old behaviour), and opens and watches it without asking.
 - **cockpit** 0.3.0: the toast says what Claude waits for (a permission and for what, a question, a confirmation in the app), for subagents too. In the desktop app a permission also gets a card beside the chat with Allow and Deny; whichever is answered first counts, the card or the app's own dialog. Off with `approve=false`. Not for calls to your own computer, which only the app may confirm.
 - **tidy** 0.2.0: two more rules, each with its own option. `pullRequests`: Claude watches the pull requests it opens and fixes what fails. `computer`: cloud sessions ask to use your computer when a task needs something only it has. A project's own, more specific instructions win over all rules.
 - **tidy** 0.1.0: puts two rules into every session's system prompt. Claude removes the worktrees it made once their work has landed, and offers to archive a finished chat (`archive=auto`: does it without asking).

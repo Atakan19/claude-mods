@@ -1,22 +1,27 @@
 import { expect, test } from 'claude-code/testing'
 
-import { archiveMode, rules } from '../hooks/rules'
+import { archiveMode, mergeMode, rules } from '../hooks/rules'
 
 const core = { id: 'intro', text: 'core', scope: 'shared' as const }
 const request = { model: 'm', promptModel: 'm', surfaces: [], tools: [], outputStyle: null, traits: [] }
 
-const all = { worktrees: true, archive: 'ask' as const, pullRequests: true, computer: true }
-const none = { worktrees: false, archive: 'off' as const, pullRequests: false, computer: false }
+const all = { independent: true, worktrees: true, archive: 'ask' as const, pullRequests: true, merge: 'green' as const, computer: true }
+const none = { independent: false, worktrees: false, archive: 'off' as const, pullRequests: false, merge: 'green' as const, computer: false }
 
 test('each rule can be switched off on its own, and an unknown archive mode asks', () => {
   const headings = (text: string | null) => (text ?? '').split('\n').filter(line => line.startsWith('## '))
   expect(rules(none)).toBe(null)
-  expect(headings(rules(all))).toEqual(['## Worktrees', '## Chats', '## Pull requests', "## The person's computer"])
+  expect(headings(rules(all))).toEqual(['## Working on your own', '## Worktrees', '## Chats', '## Pull requests', "## The person's computer"])
+  expect(headings(rules({ ...none, independent: true }))).toEqual(['## Working on your own'])
   expect(headings(rules({ ...none, worktrees: true }))).toEqual(['## Worktrees'])
   expect(headings(rules({ ...none, pullRequests: true }))).toEqual(['## Pull requests'])
   expect(headings(rules({ ...none, computer: true }))).toEqual(["## The person's computer"])
   expect(rules({ ...none, archive: 'ask' })).toContain('offering once to archive')
   expect(rules({ ...none, archive: 'auto' })).toContain('archive it without asking')
+  // Merging: on green by default, on the person's word with 'ask' or a value nobody knows.
+  expect(rules({ ...none, pullRequests: true })).toContain('Merge it yourself as soon as it is green')
+  expect(rules({ ...none, pullRequests: true, merge: 'ask' })).not.toContain('Merge it yourself')
+  expect([undefined, 'green', 'ask', 'gren'].map(mergeMode)).toEqual(['green', 'green', 'ask', 'ask'])
   expect(archiveMode('nonsense')).toBe('ask')
   expect(archiveMode(undefined)).toBe('ask')
 })
