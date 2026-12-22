@@ -10,3 +10,10 @@ node_modules/
 .vscode/
 .idea/
 Thumbs.db
+
+# Built on the person's computer
+devices/streamdeck/com.atakan19.claude.sdPlugin/bin/
+*.streamDeckPlugin
+devices/logi/**/bin/
+devices/logi/**/obj/
+*.lplug4

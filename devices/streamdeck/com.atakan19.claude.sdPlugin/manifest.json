@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.atakan19.claude",
+  "Name": "Claude",
+  "Version": "0.1.0.0",
+  "Author": "Atakan19",
+  "Description": "Answer Claude Code from the Stream Deck: allow or deny, pick an answer, send a prompt, stop. Unofficial, not made by Anthropic. Needs the cockpit mod.",
+  "URL": "https://github.com/Atakan19/claude-mods",
+  "Category": "Claude",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [
+    { "Platform": "windows", "MinimumVersion": "10" },
+    { "Platform": "mac", "MinimumVersion": "13" }
+  ],
+  "Nodejs": { "Version": "24" },
+  "CodePath": "plugin.js",
+  "Profiles": [{ "Name": "profiles/Claude", "DeviceType": 0, "Readonly": false, "DontAutoSwitchWhenInstalled": true }],
+  "Actions": [
+    {
+      "UUID": "com.atakan19.claude.key",
+      "Name": "Claude key",
+      "Tooltip": "One key of the Claude profile; what it shows depends on its place",
+      "Icon": "imgs/action",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "DisableAutomaticStates": true,
+      "States": [{ "Image": "imgs/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.atakan19.claude.status",
+      "Name": "Claude status",
+      "Tooltip": "For any other profile: blinks when Claude waits for you, a press opens the Claude profile",
+      "Icon": "imgs/action",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "DisableAutomaticStates": true,
+      "States": [{ "Image": "imgs/key", "ShowTitle": false }]
+    }
+  ]
+}
