@@ -51,8 +51,8 @@ test('past the size it only recommends; /handoff saves, clears and leaves the pi
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.turn.complete(done('t1'))
   await $.turn.complete(done('t2'))
-  // One toast, and nothing else happens on its own.
-  expect(toasts.filter(x => x.includes('handoff'))).toHaveLength(1)
+  // The band's pill says it; nothing happens on its own.
+  expect(toasts).toEqual([])
   expect(submitted).toEqual([])
   expect(commands).toEqual([])
 

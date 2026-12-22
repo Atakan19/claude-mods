@@ -33,16 +33,6 @@ const svg = (w: number, h: number, body: string, viewBox = `0 0 ${w} ${h}`) =>
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
-// A notice's sign, in the app's own status colors at a middle tone that reads in light and dark.
-export const NOTICE = { waiting: '#e49c06', question: '#257de0', failed: '#dc3c3d', failedLine: 'rgba(220,60,61,0.35)' } as const
-const SIGNS = {
-  waiting: '<path d="M8 1.8 14 4v4c0 3.4-2.4 5.6-6 6.7C4.4 13.6 2 11.4 2 8V4z"/><path d="M8 5.2v3.3M8 10.9v.1"/>',
-  question: '<circle cx="8" cy="8" r="6.3"/><path d="M6.2 6.4a1.85 1.85 0 1 1 2.6 1.7c-.5.25-.8.6-.8 1.1M8 11.3v.1"/>',
-  failed: '<circle cx="8" cy="8" r="6.3"/><path d="M8 4.8v3.7M8 11.1v.1"/>',
-} as const
-export const noticeSvg = (kind: keyof typeof SIGNS) =>
-  svg(16, 20, `<g transform="translate(0 2)" fill="none" stroke="${NOTICE[kind]}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${SIGNS[kind]}</g>`)
-
 export const DIAL = { w: 88, h: 80 }
 // A three-quarter ring filled to the percent, the value and its name inside. `pace`, the share of the
 // limit's window gone by, is a white tick on the ring: a fill past it is spending faster than time.

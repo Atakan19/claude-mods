@@ -11,9 +11,8 @@
 - 🎛️ **Band** above the prompt: context, the 5h limit, the prompt cache and running agents at a glance, plus Claude's task list as a progress bar
 - 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history. Close it and it stays closed until you type `/cockpit`
 - 🧾 **Reply line** under each reply: duration, tool calls, context added, cache hit rate
-- 🔔 **Sounds and toasts** when Claude is done, needs you (and what for) or fails
-- 💬 **Your other chats** (desktop app): the open chat says when another one waits for you, is done or failed. One on the same computer is answered from a card at the foot of the cockpit pane: allow, deny, or pick an answer
-- ✋ **Permission and question cards** (desktop app): what Claude asks, at the foot of the cockpit pane, answered with one press; Haiku says in one sentence what the call would do
+- 🔔 **A sound** when a session is done, or a turn failed. No pop-ups, no cards
+- 💬 **Your other chats** (desktop app): the open chat plays the sound for your cloud chats in the background too
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
 - 🧩 **Every part switchable** on its own, so you keep only what you want
@@ -33,7 +32,7 @@ Every part has its own option. Set them at install with `--config`, later in `/c
 Just the pane, nothing in the chat:
 
 ```bash
-claude plugin install cockpit --marketplace Atakan19/claude-mods --config band=false --config replyLine=false --config spinner=false --config sounds=false --config toasts=false
+claude plugin install cockpit --marketplace Atakan19/claude-mods --config band=false --config replyLine=false --config spinner=false --config sounds=false
 ```
 
 Just the band, no pane:
@@ -45,7 +44,7 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config pane=f
 Everything, but quiet:
 
 ```bash
-claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds=false --config toasts=false
+claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds=false
 ```
 
 <details>
@@ -64,12 +63,9 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `tabHistory` | on | the 🕘 button with the history card and tab |
 | `replyLine` | on | the line under each reply |
 | `spinner` | on | the tool count in the working line |
-| `sounds`, `toasts` | on | the sound and the toast when Claude is done, waits or fails |
-| `otherChats` | on | in the open chat, say when another of your chats waits, is done or failed (desktop app) |
-| `approve` | on | the cards that answer a permission prompt or a question (desktop app), from another chat of the computer too |
-| `cards` | on | the cards for another chat's permission or question, a failed turn; off, toasts alone tell of them |
-| `explain` | on | Haiku's sentence on what a call would do and what a turn over 30 seconds came to; a small request each, counted in your usage |
-| `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff` (one toast too); `0` turns the hint and the command off |
+| `sounds` | on | the sound when Claude is done or a turn failed |
+| `otherChats` | on | the sound for your other cloud chats, in the open one (desktop app) |
+| `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff`; `0` turns the hint and the command off |
 
 </details>
 
@@ -106,17 +102,13 @@ With `planTool` on, Claude also gets a `progress` tool: for a job in stages it o
 </details>
 
 <details>
-<summary><b>Reply line, spinner, sounds, toasts</b></summary>
+<summary><b>Reply line, spinner, sounds</b></summary>
 
 | Part | Where | Shows |
 | --- | --- | --- |
 | Reply line | under each reply | duration, tool calls, context added, cache hit rate |
 | Spinner | the working line | tool calls so far this turn |
-| Sounds | | a sound when Claude is done, needs you (a permission dialog, a question) or fails |
-| Permission card | at the foot of the pane | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for plans, or for calls too long to show in full |
-| Question card | at the foot of the pane | Claude's question with its choices, one press each; several questions come one after the other. Your own words, and questions with several choices at once, go into the app's dialog |
-| Notice cards | at the foot of the pane | another chat's permission (with the whole call, Allow and Deny) or question (with its choices), and a failed turn in red with its reason and Continue. A question a turn ends with (the app's suggested answers) is answered there too. A waiting cloud chat gets one that says what it needs; a click on its words opens it, and the card goes with it (of several, those still waiting are back when you are). Cards are small and stand at the right; one with much to read takes the whole width. A card goes when it is answered, closed or over. If the pane was closed, it opens for a card and closes with the last one. Buttons hear a press only after 0.6 seconds, so a new card cannot catch a click meant for something else |
-| Toasts | in the chat | Claude done (after a long turn with one sentence on what came of it), waiting for your permission (for which call) or your answer, or failed (with or without sound); another chat waiting, done or failed (see Limits); no toast for what a card in view already says; 5 minutes before the cache lapses; the 5h limit reaching 90% |
+| Sounds | | one sound when a turn is done, another when it failed; none when you stopped it, and none while Claude waits for a permission or an answer in the middle of a turn (the app's own dialog asks) |
 
 </details>
 
@@ -131,10 +123,7 @@ Fork it, or copy the folder. Each part lives in a file of its own under `hooks/`
 | `band.tsx`, `pills.ts`, `progress.ts` | the band, its pills, the plan bars and agent strips |
 | `pane.tsx` | the pane and its tabs |
 | `plan.ts`, `reply.tsx`, `spinner.ts` | the task list reader, the reply line, the working line |
-| `cards.tsx` | the notice cards and their buttons |
-| `chats.ts` | the news of your other chats, and the answers to them |
-| `ask.tsx` | what Claude waits for: the permission card, the question card, the toast |
-| `brief.ts` | Haiku's sentence |
+| `chats.ts` | when your other cloud chats are done |
 | `look.ts`, `clawd.ts` | colors and drawings: rings, tree, Clawd's outfits |
 | `data.ts`, `state.ts` | what is read from Claude Code and kept for the session |
 | `sound.ts`, `sounds/` | the sounds and when they play |
@@ -152,20 +141,19 @@ claude --plugin-dir .
 ## Limits
 
 - The cache lifetime is inferred: 1 hour on a subscription, 5 minutes on an API key. Mods cannot read the real one.
-- The app shows a mod's toasts only for the chat you have open, so that chat speaks for the others, up to 10 seconds late. A cloud chat knows all your cloud chats and the local ones with Remote Control on; a local chat knows the other local chats of that computer, named by their folder. While no chat is open, or the open one's cloud machine is asleep, nothing is said; the next chat you open tells what began to wait in the last 15 minutes. A chat that was running before you installed or updated the mod may still run the old version.
-- Only chats of the same computer can be answered from another one. A cloud chat's machine shares nothing with the others, so its toast and card say what it waits for, and a click on the card's words opens it. A message from another session would reach it as just that, not as your yes.
+- The app plays a cloud chat's sound only while you have that chat open, so the open cloud chat plays it for the others, up to 10 seconds late. Chats on your computer each play their own. While no chat is open, or the open one's cloud machine is asleep, a cloud chat is not heard. A chat that was running before you installed or updated the mod may still run the old version.
 - The reply line is matched to its turn by text: two identical replies show the newer line.
 - Right after `/compact` the context size is Claude Code's local estimate; the next reply brings the exact one.
 - Figures appear after the first reply; the turn history starts over when the mod reloads.
 
 ## Privacy
 
-Reads no files. Two kinds of requests leave it, both through the session's own connection to Claude. For Haiku's sentence it sends the call that waits for your permission, or the end of a long turn's reply (off with `explain=false`). And while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to tell of your other chats (off with `otherChats=false`; it reads each chat's title, status and one-line summary, keeps them in memory only). On your computer it notes each session's folder name, status, what it waits for (the call or question, until it is answered) and Haiku's sentence in a file of its own for the same purpose, dropped after a day. It answers a permission prompt or a question only when you press a button on a card, never on its own. The answer to another chat passes through that same file, so a program that may write to Claude Code's own folder on your computer could write one too, as it could change your permission settings there. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
+Reads no files. One kind of request leaves it, through the session's own connection to Claude: while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to hear when your other chats are done (off with `otherChats=false` or `sounds=false`; it reads each chat's status and what it waits for, keeps the status in memory only). It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
 
 <details>
 <summary>Exactly what it reads</summary>
 
-The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), the arguments of a call that waits for your permission (shown on its card, gone with it), the questions Claude asks with their choices, the last reply of a turn (for Haiku's sentence), and the text of a goal set with `/goal` or proposed by Claude.
+The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), and the text of a goal set with `/goal` or proposed by Claude.
 
 In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player.
 
