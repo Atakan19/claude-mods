@@ -124,6 +124,20 @@ Test("Stop goes to the chat at work; silent, foreign and broken files are no cha
     Same("b", b.OrderedChats().Single());
 });
 
+Test("a chat caught in the middle of a write keeps what was chosen; deleted, it goes", b =>
+{
+    b.Chat("a", "waiting", Bash);
+    b.Look();
+    b.Now += 1_300;
+    b.Raw("a.json", "{\"v\":1,");
+    Same("", String.Join(",", b.Look()));
+    Same(true, b.Press("allow"));
+    b.Drop("a.json");
+    b.Look();
+    Same("–", b.Label("answer1"));
+    Same("Allow", b.Label("allow"));
+});
+
 Test("the language is the person's, else the computer's", b =>
 {
     Same("fr", b.Language("fr"));
@@ -154,6 +168,7 @@ sealed class Bench : IDisposable
     public void Raw(String name, String text) => File.WriteAllText(Path.Combine(this._root, "sessions", name), text);
     public void Chat(String id, String state, String ask = null, String reply = null, Int64? beat = null) =>
         this.Raw($"{id}.json", $$"""{"v":1,"id":"{{id}}","title":"site","state":"{{state}}","at":1,"beat":{{beat ?? this.Now}},"isOpen":true,"asks":[{{ask}}]{{(reply == null ? "" : $",\"reply\":{reply}")}}}""");
+    public void Drop(String name) => File.Delete(Path.Combine(this._root, "sessions", name));
     public String Language(String fallback) => new ChatFolder(this._root).Language(fallback);
     public List<String> Look() => this._desk.Look(this.Now);
     public String Label(String action) => this._desk.Label(action, this.Now, Words.Of("en"));

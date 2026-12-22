@@ -45,6 +45,8 @@ namespace Loupedeck.ClaudeDeckPlugin
         private const Int64 GoneMs = 35_000;
         private readonly String _root;
         private Int32 _count;
+        // A chat caught in the middle of a write stays as it was: gone for one look, it would take the person's choices along.
+        private readonly Dictionary<String, String> _last = new Dictionary<String, String>();
 
         public ChatFolder(String root) => this._root = root;
 
@@ -79,20 +81,33 @@ namespace Loupedeck.ClaudeDeckPlugin
             }
             foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
             {
-                try
+                var row = this.TryRow(file, null, now) ?? (this._last.TryGetValue(file, out var last) && !this._isWhole ? this.TryRow(file, last, now) : null);
+                if (row != null)
                 {
-                    var row = ReadRow(JsonNode.Parse(File.ReadAllText(file)), now);
-                    if (row != null)
-                    {
-                        rows.Add(row);
-                    }
-                }
-                catch (Exception e) when (e is IOException || e is JsonException || e is InvalidOperationException || e is FormatException || e is UnauthorizedAccessException)
-                {
-                    // Caught in the middle of a write: the next look has it.
+                    rows.Add(row);
                 }
             }
             return rows;
+        }
+
+        // Whether the last file read was a whole one, a chat of today or not.
+        private Boolean _isWhole;
+
+        private ChatRow TryRow(String file, String known, Int64 now)
+        {
+            this._isWhole = false;
+            try
+            {
+                var text = known ?? File.ReadAllText(file);
+                var row = ReadRow(JsonNode.Parse(text), now);
+                this._isWhole = true;
+                this._last[file] = text;
+                return row;
+            }
+            catch (Exception e) when (e is IOException || e is JsonException || e is InvalidOperationException || e is FormatException || e is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         private static String Text(JsonNode node) => node is JsonValue v && v.TryGetValue<String>(out var s) ? s : "";

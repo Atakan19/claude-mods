@@ -11,6 +11,9 @@ const GONE_MS = 35_000
 const isList = v => Array.isArray(v)
 const isRow = v => v && v.v === 1 && typeof v.id === 'string' && /^[\w-]+$/.test(v.id) && isList(v.asks)
 
+// A chat caught in the middle of a write stays as it was: gone for one look, it would take the person's choices along.
+const lastRows = new Map()
+
 export function readChats(dir = DIR, now = Date.now()) {
   let names = []
   try {
@@ -23,13 +26,14 @@ export function readChats(dir = DIR, now = Date.now()) {
     try {
       const row = JSON.parse(fs.readFileSync(file, 'utf8'))
       if (!isRow(row)) return []
+      lastRows.set(file, row)
       if (now - row.beat <= GONE_MS) return [row]
       // Left behind by a chat that ended without a word, days ago.
       if (now - row.beat > 24 * 3600_000) fs.rmSync(file, { force: true })
       return []
     } catch {
-      // Caught in the middle of a write: the next look has it.
-      return []
+      const row = lastRows.get(file)
+      return row && fs.existsSync(file) && now - row.beat <= GONE_MS ? [row] : []
     }
   })
 }

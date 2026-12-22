@@ -207,6 +207,12 @@ test('the folder: living chats are read, silent and broken ones are not, an orde
   put('..', { beat: 99_000 })
   fs.writeFileSync(path.join(dir, 'sessions', 'half.json'), '{"v":1,')
   assert.deepEqual(readChats(dir, 100_000).map(c => c.id), ['live'])
+  // In the middle of a write it stays as it was; deleted, it goes.
+  fs.writeFileSync(path.join(dir, 'sessions', 'live.json'), '{"v":1,')
+  assert.deepEqual(readChats(dir, 100_000).map(c => c.id), ['live'])
+  assert.deepEqual(readChats(dir, 200_000), [])
+  fs.rmSync(path.join(dir, 'sessions', 'live.json'))
+  assert.deepEqual(readChats(dir, 100_000), [])
   send('live', { do: 'stop' }, dir, 5)
   const [file] = fs.readdirSync(path.join(dir, 'inbox', 'live'))
   assert.match(file, /^[\w-]+\.json$/)
