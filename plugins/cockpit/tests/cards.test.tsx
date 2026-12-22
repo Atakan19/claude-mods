@@ -12,21 +12,23 @@ test('a card is for what waits or failed; the toast alone tells the rest', () =>
   expect(cardOf(chat('done', { text: 'Fixed it.' }), 1)).toBe(null)
   expect(cardOf(chat('failed'), 1)?.kind).toBe('failed')
   expect(cardOf(chat('waiting'), 1)).toBe(null)
-  expect(cardOf(chat('waiting', { text: 'Approve or deny Bash' }), 1)).toMatchObject({ kind: 'waiting', text: 'Approve or deny Bash' })
+  expect(cardOf(chat('waiting', { text: 'Approve or deny Bash' }), 1)).toMatchObject({ kind: 'waiting', title: 'shop', text: 'Permission needed: Bash' })
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'ls' } }), 1)).toMatchObject({ kind: 'waiting', code: 'ls', askId: 'q' })
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'permission', tool: 'Bash', text: 'x'.repeat(900) } }), 1)).toBe(null)
   expect(cardOf(chat('waiting', { ask: { id: 'q', kind: 'question', tool: 'AskUserQuestion', text: 'Tea?', options: ['Yes', 'No'] } }), 1)).toMatchObject({ kind: 'question', options: ['Yes', 'No'] })
 })
 
-// The panes open beside the chat.
+// The panes open beside the chat, where the app has room for them.
 const tabs = new Set<string>()
+let isRoomy = true
 function engine(on: On, toasts: string[], prompts: string[], store: Map<string, unknown>) {
   tabs.clear()
+  isRoomy = true
   on('ui.open', (_, e) => {
     tabs.add(e.id)
-    return { value: { isPlaced: true } } as never
+    return { value: { isPlaced: isRoomy } } as never
   })
-  on('ui.panes', () => ({ value: [...tabs].map(id => ({ id, isPlaced: true })) }) as never)
+  on('ui.panes', () => ({ value: [...tabs].map(id => ({ id, isPlaced: isRoomy })) }) as never)
   on('ui.close', (_, e) => {
     tabs.delete(e.id)
     return { value: undefined } as never
@@ -49,6 +51,7 @@ function engine(on: On, toasts: string[], prompts: string[], store: Map<string, 
     return { value: undefined } as never
   })
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }) as never)
   on('prompt.submit', (_, e) => {
     prompts.push(e.text)
     return { text: e.text } as never
@@ -59,7 +62,7 @@ function engine(on: On, toasts: string[], prompts: string[], store: Map<string, 
   })
 }
 
-test('another chat is answered from a card on top of the pane, a toast announces it', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
+test('another chat is answered from a card at the foot of the pane, with no toast that says the same', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
   const clock = mock.clock(on, { now: T0 })
   const store = new Map<string, unknown>([['chat:other', { title: 'shop', state: 'working', at: T0 }]])
   const toasts: string[] = []
@@ -69,8 +72,8 @@ test('another chat is answered from a card on top of the pane, a toast announces
   const pane = await $.ui.mount(tab)
   store.set('chat:other', { title: 'shop', state: 'waiting', at: T0, ask: { id: 'q1', kind: 'permission', tool: 'Bash', text: 'rm -r dist', explain: 'Deletes the folder dist.' } })
   await clock.advance(3_000)
-  expect(toasts).toEqual(['“shop” is waiting for you'])
-  expect(await pane.find({ type: 'Text', text: 'shop: permission needed' })).toBeTruthy()
+  expect(toasts).toEqual([])
+  expect(await pane.find({ type: 'Text', text: 'shop' })).toBeTruthy()
   expect(await pane.find({ type: 'Text', text: 'rm -r dist' })).toBeTruthy()
   expect(tabs.has('cockpit')).toBe(true)
   // A click meant for what was there before the card came does nothing.
@@ -105,10 +108,16 @@ test('a failed turn stays with its reason and goes on at a press; a done one say
   await clock.advance(600)
   await pane.press({ key: 'own/retry' })
   expect(prompts).toEqual(['Please continue where you left off.'])
+  // A pane nobody sees: the toast says it.
+  isRoomy = false
+  await $.turn.complete({ turnId: '3', reason: 'error', answer: 'API Error: 500', isAborted: false, durationMs: 1_000 } as never)
+  await clock.advance(1)
+  expect(toasts.splice(0)).toEqual(['Claude failed'])
+  await $.turn.start({ turnId: '4', text: 'x' } as never)
   expect(await pane.find({ type: 'Text', text: 'API Error: 529' })).toBeFalsy()
   await $.turn.complete({ turnId: '2', reason: 'answer', answer: 'Long story', isAborted: false, durationMs: 40_000 } as never)
   await clock.advance(1)
-  expect(toasts).toEqual(['Claude failed', 'Claude is done: The start page is rebuilt.'])
+  expect(toasts).toEqual(['Claude is done: The start page is rebuilt.'])
   await pane.unmount()
 })
 

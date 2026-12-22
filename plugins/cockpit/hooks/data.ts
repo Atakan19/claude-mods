@@ -145,8 +145,8 @@ const LONG_TURN_MS = 30_000
 async function sayEnd($: EngineInterface, e: TurnCompleteInput, sounds: boolean, toasts: boolean, otherChats: boolean) {
   if (e.reason !== 'answer') {
     const why = e.reason === 'refusal' ? e.refusal.explanation || t().cardRefused : e.answer.trim() || t().cardError
-    alert($, 'error', sounds, toasts)
-    return showCard($, { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at: await $.clock.now() })
+    const isInView = await showCard($, { id: OWN_CARD, kind: 'failed', title: t().failed, text: oneLine(why, 160), canRetry: true, at: await $.clock.now() }).catch(() => false)
+    return alert($, 'error', sounds, toasts && !isInView)
   }
   if (sounds) play($, 'done')
   const text = e.durationMs < LONG_TURN_MS || e.answer.trim() === '' ? '' : await sumUp($, e.answer).catch(() => '')

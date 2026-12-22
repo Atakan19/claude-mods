@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.
+
 ### Added
 - **cockpit** 0.6.0: the cards stand at the foot of the cockpit pane. A cloud chat's card opens it with one click. A question a turn ends with is answered from another chat of the computer with the answers Claude suggests. An answer that did not arrive is said.
 - **cockpit** 0.5.0: a chat of the same computer that waits can be allowed, denied or answered from the open chat, on a card on top of the cockpit pane (desktop app). This chat's own permission card moved there from its own tab. A failed turn stays there with its reason and a Continue button. Questions get a card there too, and Haiku says in one sentence what a call would do and what a long turn came to. Off with `cards=false`, `explain=false`.
