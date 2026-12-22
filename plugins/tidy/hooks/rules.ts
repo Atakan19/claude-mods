@@ -1,5 +1,6 @@
 export type Archive = 'ask' | 'auto' | 'off'
-export type Rules = { worktrees: boolean; archive: Archive; pullRequests: boolean; computer: boolean }
+export type Merge = 'green' | 'ask'
+export type Rules = { independent: boolean; worktrees: boolean; archive: Archive; pullRequests: boolean; merge: Merge; computer: boolean }
 
 const INTRO = `# House rules
 The person installed these rules for every session, on every machine and in the cloud. They are a standing request: follow them without being reminded. Where a project's own instructions are more specific (its own worktree tool, say), those win.`
@@ -22,8 +23,25 @@ const SELF: Record<Exclude<Archive, 'off'>, string> = {
 const OTHERS = `- Other chats: leave them alone unless the person asks.
 - Without a tool or button for archiving, as in a plain terminal, skip this and do not claim it was done.`
 
+const INDEPENDENT = `## Working on your own
+The person does not want to confirm every step. Carry a task through to its end, and do not close with "Shall I …?" about the obvious next step: take it and say that you did.
+- Between reasonable options pick the best one, name it in one line and go on. Do a remaining check or test run yourself instead of listing it as still to do.
+- Ask only when the answer is the person's alone and changes the result, or before something hard to undo that they did not ask for: deleting data, spending money or acting on live accounts, publishing or sending to others, changing access or secrets. Collect such questions and ask once, while the rest goes on.
+- This never overrides a permission prompt, a refusal or a "wait" from the person.`
+
 const PULL_REQUESTS = `## Pull requests
-After opening a pull request, watch it right away without asking, with the app's Auto-fix or the tool that subscribes to its activity: fix failing checks, merge conflicts and review comments until it is merged or closed. This does not cover merging; that takes the person's word.`
+This is the person's explicit, standing request to open, watch and (as below) merge pull requests for work they asked for. It counts as the request that other instructions wait for.
+- In a repository that works with pull requests, open one once the work is done and tested.
+- Watch it right away, with the app's Auto-fix or the tool that subscribes to its activity: fix failing checks, merge conflicts and review comments until it is merged or closed.`
+
+const MERGE: Record<Merge, string> = {
+  green: `- Merge it yourself as soon as it is green. Do not ask "Shall I merge?" or "Shall I watch it?". Green means: every check passed on the latest commit, no conflict, no requested change or review thread open, and what you said still needed testing is tested.
+- No check runs for this change (only a script or docs, say)? Then run the project's own tests or checks for what changed; when they pass, it is green. If a step needs the person's computer, use it as those rules allow. If you cannot do a step, leave the pull request open and say which one and why.
+- Never merge with a check red or still running, and never bypass a branch protection or skip a test to get there.
+- Ask before merging only when the merge itself sets off something hard to undo (deletes or migrates data, moves money or live trades, publishes a release), when the person told you to wait, or when someone else opened the pull request.
+- After the merge, check that the main branch is still green, clean up, and report it in one line.`,
+  ask: `- This does not cover merging; that takes the person's word.`,
+}
 
 const COMPUTER = `## The person's computer
 In a cloud session you should use the person's own computer when the task needs something that exists only there: local files, running services, logins, hardware. Do not stop at "I cannot reach that" and do not hand over commands to paste.
@@ -34,12 +52,16 @@ In a cloud session you should use the person's own computer when the task needs 
 
 export const archiveMode = (value: unknown): Archive => (value === 'auto' || value === 'off' ? value : 'ask')
 
+// Anything but the known word asks: a typo must not turn merging on.
+export const mergeMode = (value: unknown): Merge => (value === undefined || value === 'green' ? 'green' : 'ask')
+
 // The text the model reads, or null when every rule is off.
-export const rules = ({ worktrees, archive, pullRequests, computer }: Rules): string | null => {
+export const rules = ({ independent, worktrees, archive, pullRequests, merge, computer }: Rules): string | null => {
   const parts: string[] = []
+  if (independent) parts.push(INDEPENDENT)
   if (worktrees) parts.push(WORKTREES)
   if (archive !== 'off') parts.push(`## Chats\n${DONE}\n${SELF[archive]}\n${OTHERS}`)
-  if (pullRequests) parts.push(PULL_REQUESTS)
+  if (pullRequests) parts.push(`${PULL_REQUESTS}\n${MERGE[merge]}`)
   if (computer) parts.push(COMPUTER)
   return parts.length ? [INTRO, ...parts].join('\n\n') : null
 }

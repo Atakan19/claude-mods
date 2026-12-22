@@ -2,14 +2,15 @@
 
 House rules for every Claude Code session:
 
+- **Working on its own:** Claude carries a task to its end instead of asking about every next step. It still asks for real decisions and before anything hard to undo (data, money, publishing, access).
 - **Worktrees:** once the work in a worktree has landed, Claude removes the worktree and its local branch.
 - **Chats:** once a chat is finished, Claude offers to archive it. Chats it started itself are archived when they are done.
-- **Pull requests:** Claude watches a pull request it opened and fixes failing checks, conflicts and review comments. It does not merge on its own.
+- **Pull requests:** Claude opens one for finished work, watches it, fixes failing checks, conflicts and review comments, and **merges it once everything is green**. Where no check runs for a change, it runs the project's own tests first. It asks when the merge itself sets off something hard to undo. With `merge=ask` merging always takes your word.
 - **Your computer:** a cloud session asks to use your computer when a task needs something only it has. You confirm each request in the app. This needs "Let cloud sessions use this computer" in the desktop app's Remote Control settings.
 
 A project's own instructions win where they are more specific.
 
-tidy adds these rules to the system prompt (about 800 tokens). It runs no command and deletes nothing itself; Claude does the cleanup with its usual tools and permissions. The rules are instructions, not a lock: Claude can still miss one.
+tidy adds these rules to the system prompt (about 1,200 tokens). It runs no command and deletes nothing itself; Claude does the cleanup with its usual tools and permissions. The rules are instructions, not a lock: Claude can still miss one.
 
 ## What stays
 
@@ -31,9 +32,11 @@ For cloud sessions, add it to your account at [claude.ai/customize/plugins](http
 
 | Option | Default | What it does |
 | --- | --- | --- |
+| `independent` | `true` | The rule for working on its own |
 | `worktrees` | `true` | The worktree rule |
 | `archive` | `ask` | `ask`: offer to archive a finished chat. `auto`: archive it without asking. `off`: no rule |
 | `pullRequests` | `true` | The pull request rule |
+| `merge` | `green` | `green`: merge its own pull request once everything is green. `ask`: merging takes your word |
 | `computer` | `true` | The rule for your computer |
 
 A plain terminal session has nothing to archive with, so Claude skips that rule there.
