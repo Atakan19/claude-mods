@@ -5,6 +5,7 @@ import { cacheLeft, cacheTtlMs, k, modelName, span } from './format'
 import { retitlePane, startPane } from './pane'
 import { clearDonePlan, LIST_TOOLS, nudgeIfStuck, startPlanTool } from './plan'
 import { FOLD_MS } from './progress'
+import { askOver } from './ask'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
@@ -129,21 +130,28 @@ async function noteShell($: EngineInterface, description: string | undefined, id
 }
 
 // The sound when it is on, and a toast too: the person may have no speakers on.
-async function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: boolean, toasts: boolean) {
+export async function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: boolean, toasts: boolean, text = ALERT[kind]()) {
   if (sounds) play($, kind)
   if (!toasts) return
-  $.ui.toast(ALERT[kind](), { timeoutMs: 10_000 })
+  $.ui.toast(text, { timeoutMs: 10_000 })
 }
 
 // What fills the context, counted locally ('summary': no request is made).
-async function ctxPartsOf($: EngineInterface): Promise<Partial<Live>> {
+async function countContext($: EngineInterface) {
   const u = await $.session.usage({ breakdown: 'summary' }).catch(() => null)
+  return { total: u?.context.breakdown?.totalTokens, parts: partsOf(u) }
+}
+function partsOf(u: SessionUsage | null): Partial<Live> {
   const rows = u?.context.breakdown?.categories.filter(c => c.kind === 'used' && c.tokens > 0) ?? []
   return rows.length > 0 ? { ctxParts: rows.sort((a, b) => b.tokens - a.tokens).map(c => ({ name: c.name, tokens: c.tokens })) } : {}
 }
 
 async function apply($: EngineInterface, u: Reading, toasts: boolean, extra: Partial<Live> = {}) {
   const prev = await getLive($)
+  // After /compact or /clear the engine has no figure until the next reply; the local count stands in,
+  // else the band would keep the old size.
+  const counted = u.context.tokens === undefined && (prev?.ctxTokens ?? 0) > 0 ? await countContext($) : null
+  const tokens = u.context.tokens ?? counted?.total
   const limits = u.rateLimits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, resetsAt: l.resetsAt }))
   const five = limits.find(l => l.kind === 'five_hour')
   const prevFive = prev?.limits.find(l => l.kind === 'five_hour')
@@ -152,15 +160,22 @@ async function apply($: EngineInterface, u: Reading, toasts: boolean, extra: Par
   }
   await setLive($, p => ({
     ...p,
-    ctxTokens: u.context.tokens ?? p?.ctxTokens ?? 0,
+    ctxTokens: tokens ?? p?.ctxTokens ?? 0,
     ctxWindow: u.context.window,
-    ctxPercent: u.context.percent ?? p?.ctxPercent ?? 0,
+    ctxPercent: u.context.percent ?? (counted?.total !== undefined && u.context.window > 0 ? Math.min(100, Math.round((100 * counted.total) / u.context.window)) : (p?.ctxPercent ?? 0)),
     costUsd: u.cost?.usd ?? p?.costUsd ?? 0,
     limits: limits.length > 0 ? limits : (p?.limits ?? []),
     model: p?.model ?? '',
     lastRequestAt: p?.lastRequestAt ?? 0,
+    ...counted?.parts,
     ...extra,
   }))
+}
+
+// Reads the context again once a command changed it. The new conversation stands only after the hook that
+// saw the change has returned, hence the wait; the second read catches a slow swap.
+function recount($: EngineInterface, toasts: boolean) {
+  for (const ms of [300, 2000]) $.clock.after(ms, () => void $.session.usage().then(u => apply($, u, toasts)).catch(() => {}))
 }
 
 // The app's notes about the sessions this one started: "… (local_…) finished a turn", "name = local_… (idle)".
@@ -263,16 +278,28 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     return next(e)
   })
 
-  // A compaction: noted with the size it started from.
+  // A compaction: noted with the size it started from. `precompute` only prepares one and changes nothing yet.
   on('session.compact', async ($, e, next) => {
     const before = (await getLive($))?.ctxTokens ?? 0
     const r = await next(e)
     try {
-      if (e.agentId === undefined && !('skip' in r)) {
+      if (e.agentId === undefined && e.trigger !== 'precompute' && r.skip === undefined) {
+        recount($, toasts)
         await addEvent($, { at: await $.clock.now(), kind: 'compact', note: t().compactBy(e.trigger === 'manual', k(before)) })
       }
     } catch {}
     return r
+  })
+
+  // /clear, /resume, /rewind and /branch swap the conversation, /model its window.
+  on('session.load', async ($, e, next) => {
+    const r = await next(e)
+    if (r.skip === undefined) recount($, toasts)
+    return r
+  })
+  on('classic.PostModelSwitch', async ($, e, next) => {
+    if (!e.agent_id) recount($, toasts)
+    return next(e)
   })
 
   // Goals: the person's /goal (clear ends them) and the ones Claude proposed that were set.
@@ -349,17 +376,6 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     return yield* next(e)
   })
 
-  // A permission dialog: the agent's strip turns amber, and the main loop's asks with a sound.
-  on('classic.PermissionRequest', async ($, e, next) => {
-    const id = e.agent_id
-    if (id && (await getCrew($)).some(a => a.id === id)) await upsertCrew($, { id, state: 'waiting', tool: 'Needs approval' })
-    const answer = await next(e)
-    // A settings hook answered it (auto mode, an allow rule): no dialog is in front of the person.
-    if (id && answer.decision) await upsertCrew($, { id, state: 'running', tool: e.tool_name })
-    else if (!id && !answer.decision) void alert($, 'decision', sounds, toasts)
-    return answer
-  })
-
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     const l = await getLive($)
@@ -377,7 +393,6 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     if (agentId === undefined) {
       turnStart.tools += 1
       await setRunning($, { tools: turnStart.tools })
-      if (e.tool === 'AskUserQuestion') void alert($, 'decision', sounds, toasts)
       if (!LIST_TOOLS.has(e.tool)) await countIdle($)
     } else if (isCrew) {
       const before = (await getCrew($)).find(a => a.id === agentId)?.tools ?? 0
@@ -387,6 +402,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     // Past a permission dialog the tool ran: the strip is no longer waiting. Caught here, so
     // the .catch below never runs the tool a second time.
     try {
+      await askOver($, e)
       if (!('deny' in r) && !r.isError) await noteTouch($, e.tool, e as ToolArgs, agentId)
       if (isCrew && (await getCrew($)).find(a => a.id === agentId)?.state === 'waiting') {
         await upsertCrew($, { id: agentId, state: 'running', tool: e.tool })
@@ -415,7 +431,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     }
     if (!e.isAborted) void alert($, e.reason === 'answer' ? 'done' : 'error', sounds, toasts)
     await apply($, await $.session.usage(), toasts, {
-      ...(await ctxPartsOf($)),
+      ...(await countContext($)).parts,
       lastRequestAt: await $.clock.now(),
       ...(e.usage ? { model: e.usage.model } : {}),
     })

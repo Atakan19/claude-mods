@@ -104,6 +104,9 @@ export type ToolPlan = Plan & { id: string }
 // handoff until the context drops below the size; `toasted` once the one toast was shown.
 export type HandoffState = { phase: 'watching' | 'saving' | 'finishing'; mode: 'clear' | 'compact'; armed: boolean; toasted: boolean }
 
+// A permission prompt shown as a card: the pane's id, the tool, everything it was called with, and which agent asks.
+export type Ask = { id: string; tool: string; text: string; by?: string }
+
 declare module 'claude-code' {
   interface PluginState {
     cockpit: {
@@ -128,6 +131,7 @@ declare module 'claude-code' {
       goals: Goal[]
       repoOpen: boolean
       handoff: HandoffState
+      asks: Ask[]
     }
   }
 }

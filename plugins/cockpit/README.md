@@ -11,7 +11,8 @@
 - 🎛️ **Band** above the prompt: context, the 5h limit, the prompt cache and running agents at a glance, plus Claude's task list as a progress bar
 - 📊 **Pane** beside the chat (`/cockpit`): rings for context, 5h and 7d, your git branch, and tabs for the session tree, agents, changed files and history. Close it and it stays closed until you type `/cockpit`
 - 🧾 **Reply line** under each reply: duration, tool calls, context added, cache hit rate
-- 🔔 **Sounds and toasts** when Claude is done, needs you or fails
+- 🔔 **Sounds and toasts** when Claude is done, needs you (and what for) or fails
+- ✋ **Permission card** (desktop app): what Claude asks permission for, beside the chat, with Allow and Deny
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
 - 🧩 **Every part switchable** on its own, so you keep only what you want
@@ -63,6 +64,7 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `replyLine` | on | the line under each reply |
 | `spinner` | on | the tool count in the working line |
 | `sounds`, `toasts` | on | the sound and the toast when Claude is done, waits or fails |
+| `approve` | on | the permission card with Allow and Deny (desktop app) |
 | `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff` (one toast too); `0` turns the hint and the command off |
 
 </details>
@@ -107,7 +109,8 @@ With `planTool` on, Claude also gets a `progress` tool: for a job in stages it o
 | Reply line | under each reply | duration, tool calls, context added, cache hit rate |
 | Spinner | the working line | tool calls so far this turn |
 | Sounds | | a sound when Claude is done, needs you (a permission dialog, a question) or fails |
-| Toasts | in the chat | Claude done, waiting for you, or failed (with or without sound); 5 minutes before the cache lapses; the 5h limit reaching 90% |
+| Permission card | a tab beside the chat | the whole call Claude asks permission for, with Allow and Deny for this one call. The app's own dialog stays up; the first answer counts, and the card goes. No card for calls to your own computer or browser (only the app may confirm those), for questions and plans, or for calls too long to show in full |
+| Toasts | in the chat | Claude done, waiting for your permission (for which call) or your answer, or failed (with or without sound); 5 minutes before the cache lapses; the 5h limit reaching 90% |
 
 </details>
 
@@ -122,6 +125,7 @@ Fork it, or copy the folder. Each part lives in a file of its own under `hooks/`
 | `band.tsx`, `pills.ts`, `progress.ts` | the band, its pills, the plan bars and agent strips |
 | `pane.tsx` | the pane and its tabs |
 | `plan.ts`, `reply.tsx`, `spinner.ts` | the task list reader, the reply line, the working line |
+| `ask.tsx` | what Claude waits for: the toast and the permission card |
 | `look.ts`, `clawd.ts` | colors and drawings: rings, tree, Clawd's outfits |
 | `data.ts`, `state.ts` | what is read from Claude Code and kept for the session |
 | `sound.ts`, `sounds/` | the sounds and when they play |
@@ -140,16 +144,17 @@ claude --plugin-dir .
 
 - The cache lifetime is inferred: 1 hour on a subscription, 5 minutes on an API key. Mods cannot read the real one.
 - The reply line is matched to its turn by text: two identical replies show the newer line.
+- Right after `/compact` the context size is Claude Code's local estimate; the next reply brings the exact one.
 - Figures appear after the first reply; the turn history starts over when the mod reloads.
 
 ## Privacy
 
-Blocks and sends nothing; no network requests, no files read. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
+Sends nothing; no network requests, no files read. It answers a permission prompt only when you press Allow or Deny on its card, never on its own. It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
 
 <details>
 <summary>Exactly what it reads</summary>
 
-The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), and the text of a goal set with `/goal` or proposed by Claude.
+The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), the arguments of a call that waits for your permission (shown on its card, gone with it), and the text of a goal set with `/goal` or proposed by Claude.
 
 In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player.
 

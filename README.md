@@ -41,7 +41,7 @@ Rings for context, 5h and 7d, your git branch, and tabs for the session tree, ag
 Duration, tool calls, context added, cache hit rate.
 
 **🔔 Sounds and toasts**<br>
-When Claude is done, needs you or fails.
+When Claude is done, needs you or fails. In the desktop app you can allow or deny a permission right beside the chat.
 
 **🧩 Every part switchable**<br>
 Grey while all is well, yellow or red only when something needs attention. Keep only what you want.
@@ -85,7 +85,7 @@ claude plugin install tidy --marketplace Atakan19/claude-mods
 
 ## Compatibility
 
-Developed and tested against Claude Code **2.1.314**, in the terminal and the desktop app. cockpit uses Claude Code's plugin and mod API, so older versions may lack parts of it; put `claude --version` in any bug report.
+Developed and tested against Claude Code **2.1.355**, in the terminal and the desktop app. cockpit uses Claude Code's plugin and mod API, so older versions may lack parts of it; put `claude --version` in any bug report.
 
 <details>
 <summary><b>Build your own mod</b></summary>
