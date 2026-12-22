@@ -12,10 +12,11 @@ import { registerSpinner } from './spinner'
 // Wiring only: each part lives in its own file and can be switched off in /config.
 export const register: Register = (on, options) => {
   const handoffAt = handoffTokens(options.handoffAtK ?? 200)
-  registerData(on, options.toasts !== false, options.pane !== false, options.sounds !== false, options.language, options.planTool === true, handoffAt)
+  const otherChats = options.otherChats !== false
+  registerData(on, options.toasts !== false, options.pane !== false, options.sounds !== false, options.language, options.planTool === true, handoffAt, otherChats)
   // A hint only: past the size the band recommends /handoff, and the person decides when.
   if (handoffAt > 0) registerHandoff(on)
-  registerAsk(on, options.toasts !== false, options.sounds !== false, options.approve !== false)
+  registerAsk(on, options.toasts !== false, options.sounds !== false, options.approve !== false, otherChats)
   if (options.plan !== false) registerPlan(on)
   // Off by default: the tool's description costs tokens on every request.
   if (options.planTool === true) registerPlanTool(on)

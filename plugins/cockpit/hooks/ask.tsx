@@ -1,5 +1,6 @@
 import type { EngineInterface, On } from 'claude-code'
 
+import { noteOwnState } from './chats'
 import { alert } from './data'
 import { t } from './i18n'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
@@ -74,8 +75,9 @@ export async function askOver($: EngineInterface, e: { tool: string; agentId?: s
   }
 }
 
-export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boolean) {
+export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boolean, otherChats = false) {
   on('session.state', async ($, e, next) => {
+    if (otherChats) void noteOwnState($, e.status).catch(() => {})
     isWaiting = e.status === 'waiting'
     waits += 1
     const mine = waits

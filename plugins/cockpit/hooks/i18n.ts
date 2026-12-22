@@ -11,6 +11,11 @@ const de = {
   needsPermission: (what: string) => `Claude braucht deine Freigabe${what ? `: ${what}` : ''}`,
   needsAnswer: 'Claude hat eine Frage an dich',
   needsApp: 'Claude braucht deine Bestätigung in der App',
+  // other chats
+  chatWaits: (title: string) => `„${title}“ wartet auf dich`,
+  chatDone: (title: string) => `„${title}“ ist fertig`,
+  chatFailed: (title: string) => `„${title}“ ist gescheitert`,
+  chatUntitled: 'Ein anderer Chat',
   // permission card
   askTitle: 'Freigabe',
   askWants: (who: string, tool: string) => `${who} möchte ${tool} benutzen`,
@@ -156,6 +161,10 @@ const en: typeof de = {
   needsPermission: what => `Claude needs your permission${what ? `: ${what}` : ''}`,
   needsAnswer: 'Claude has a question for you',
   needsApp: 'Claude needs your confirmation in the app',
+  chatWaits: title => `“${title}” is waiting for you`,
+  chatDone: title => `“${title}” is done`,
+  chatFailed: title => `“${title}” failed`,
+  chatUntitled: 'Another chat',
   askTitle: 'Permission',
   askWants: (who, tool) => `${who} wants to use ${tool}`,
   askAllow: 'Allow',
