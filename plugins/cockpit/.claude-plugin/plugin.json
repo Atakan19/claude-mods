@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Session cockpit: a band above the prompt, a detail pane, a line under each reply",
   "author": { "name": "Atakan19" },
   "types": "./types/index.d.ts",
@@ -23,6 +23,7 @@
     "spinner": { "type": "boolean", "title": "Spinner", "description": "Add the tool count to the working line", "default": true },
     "sounds": { "type": "boolean", "title": "Sounds", "description": "Play a sound when Claude is done, needs you, or fails", "default": true },
     "approve": { "type": "boolean", "title": "Permission card", "description": "Show what Claude asks permission for beside the chat, with Allow and Deny (desktop app); the app's own dialog stays", "default": true },
+    "otherChats": { "type": "boolean", "title": "Other chats", "description": "In the open chat, say when another one waits for you, is done or failed (desktop app)", "default": true },
     "handoffAtK": { "type": "number", "title": "Handoff hint at k tokens", "description": "From this context size (thousands of tokens, 200 = 200k) the band recommends /handoff and one toast says so; nothing runs until you type it. 0 is off", "default": 200, "min": 0, "max": 1000 },
     "toasts": { "type": "boolean", "title": "Toasts", "description": "Say when Claude is done, needs you or fails; warn before the cache lapses and at 90% of the 5h limit", "default": true }
   }

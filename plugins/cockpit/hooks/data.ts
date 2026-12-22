@@ -6,6 +6,7 @@ import { retitlePane, startPane } from './pane'
 import { clearDonePlan, LIST_TOOLS, nudgeIfStuck, startPlanTool } from './plan'
 import { FOLD_MS } from './progress'
 import { askOver } from './ask'
+import { startChats } from './chats'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
@@ -190,7 +191,7 @@ export function subchatStates(text: string): Map<string, boolean> {
 }
 
 // The one source every part draws from: usage, turns, running tools and agents.
-export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boolean, language: unknown, planTool = false, handoffAt = 0) {
+export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boolean, language: unknown, planTool = false, handoffAt = 0, otherChats = false) {
   let turnStart = { ctx: 0, cost: 0, tools: 0, prompt: '' }
   let cacheWarned = false
 
@@ -217,6 +218,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     if (pane) await startPane($)
     if (planTool) await startPlanTool($).catch(() => {})
     if (handoffAt > 0) await startHandoff($).catch(() => {})
+    if (otherChats) startChats($, sounds, toasts)
     // In the background: a slow repository must not hold up the session's start.
     void refreshEnv($)
 
