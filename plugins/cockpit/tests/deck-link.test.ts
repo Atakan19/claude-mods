@@ -84,34 +84,34 @@ type Row = { title: string; state: string; asks: { id: string; explain?: string 
 
 test('a cloud chat asks through the mailbox; only an order signed for it counts, once', { options }, async ($, on) => {
   const clock = mock.clock(on, { now: 1_000_000 })
-  const db = new Map([['keys/pc', { data: keyOf(SECRET) as Record<string, unknown>, version: 1 }], ['chats/me', { data: {}, version: 7 }]])
+  const db = new Map([['keys/pc', { data: keyOf(SECRET) as Record<string, unknown>, version: 1 }], ['chats/session_1', { data: {}, version: 7 }]])
   const calls: string[] = []
   engine(on, db, calls)
   await $.session.start(start)
   await clock.advance(1_000)
   // At rest since its start: nothing to tell, and the folder in the container is left alone.
-  expect(db.get('chats/me')!.version).toBe(7)
+  expect(db.get('chats/session_1')!.version).toBe(7)
   expect(calls).not.toContain('fs.read')
 
   await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
   const asked = $.classic.PermissionRequest(touch)
   await clock.advance(1_500)
-  const row = db.get('chats/me')!.data as unknown as Row
+  const row = db.get('chats/session_1')!.data as unknown as Row
   expect(row).toMatchObject({ title: 'Bakery page', state: 'waiting', asks: [{ kind: 'permission', tool: 'Bash', text: 'touch a.txt', explain: 'Make a file' }] })
   let at = 1_002_500
-  const order = async (value: string, secret: bigint, chat = 'me') => {
+  const order = async (value: string, secret: bigint, chat = 'session_1') => {
     const body = JSON.stringify({ at, askId: row.asks[0]!.id, value })
-    db.set('orders/me', { data: { list: [{ body, sig: await sign(`${chat}\n${body}`, secret) }] }, version: 1 })
+    db.set('orders/session_1', { data: { list: [{ body, sig: await sign(`${chat}\n${body}`, secret) }] }, version: 1 })
     at += 2_000
     await clock.advance(2_000)
   }
   await order('allow', 99n)
   await order('allow', SECRET, 'another chat')
-  expect((db.get('chats/me')!.data as unknown as Row).asks.length).toBe(1)
+  expect((db.get('chats/session_1')!.data as unknown as Row).asks.length).toBe(1)
   await order('allow', SECRET)
   expect((await asked).decision).toEqual({ behavior: 'allow' })
   await clock.advance(1_000)
-  expect((db.get('chats/me')!.data as unknown as Row).asks).toEqual([])
+  expect((db.get('chats/session_1')!.data as unknown as Row).asks).toEqual([])
 })
 
 test('a chat that works says so once a minute, and Claude cannot write into the mailbox', { options }, async ($, on) => {
@@ -125,7 +125,7 @@ test('a chat that works says so once a minute, and Claude cannot write into the 
   await clock.advance(1_000)
   calls.length = 0
   await clock.advance(120_000)
-  const writes = calls.filter(c => c === 'db_write chats/me').length
+  const writes = calls.filter(c => c === 'db_write chats/session_1').length
   expect(writes >= 1 && writes <= 2).toBe(true)
 
   const write = (slug: string) => $.tool.call({ tool: 'mcp__claude-artifacts__db_write', slug, ops: [] } as never) as Promise<{ deny?: string }>

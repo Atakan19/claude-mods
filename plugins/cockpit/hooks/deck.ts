@@ -31,6 +31,8 @@ export type DeckRow = {
 
 // The way to the Stream Deck and back. `pace` is the time to the next look for orders.
 export type DeckDoor = {
+  // The chat's name in the mailbox, where it is not the session's own id.
+  id?: string
   staleMs: number
   title?: () => Promise<string | null>
   save: (row: DeckRow) => Promise<unknown>
@@ -201,7 +203,7 @@ async function begin($: EngineInterface) {
   const folder = (await $.session.root()).split(/[\\/]/).filter(Boolean).at(-1) ?? ''
   door = found
   // Found in the middle of a turn: the chat is at work.
-  row = { v: 1, id, title: folder, folder, state: isWaiting ? 'waiting' : turnId === null ? 'idle' : 'working', at: now, beat: now, isOpen: (await $.session.surfaces()).includes('desktop'), asks: [] }
+  row = { v: 1, id: found.id ?? id, title: folder, folder, state: isWaiting ? 'waiting' : turnId === null ? 'idle' : 'working', at: now, beat: now, isOpen: (await $.session.surfaces()).includes('desktop'), asks: [] }
   await rename($)
   await save($)
   // A short tick, since the pace changes with the state: a question must not wait for the look of a chat at rest.

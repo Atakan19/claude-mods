@@ -52,10 +52,18 @@ async function find($: EngineInterface): Promise<Found | null> {
   return null
 }
 
-export async function linkDoor($: EngineInterface, id: string): Promise<DeckDoor | null> {
+async function session($: EngineInterface) {
+  const r = await $.mcp.call('claude-code-remote', 'get_session', {})
+  return r.isError ? null : readAnswer(r.content.map(c => ('text' in c ? c.text : '')).join('\n'))
+}
+
+export async function linkDoor($: EngineInterface, ownId: string): Promise<DeckDoor | null> {
   const found = await find($)
   if (!found) return null
   link = found
+  // Claude Code's own id changes with each new container, the cloud's stays with the chat.
+  const cloudId = (await session($).catch(() => null))?.id
+  const id = typeof cloudId === 'string' && /^[\w-]+$/.test(cloudId) ? cloudId : ownId
   const { slug, key } = found
   let version: number | null | undefined
   let last = ''
@@ -76,11 +84,11 @@ export async function linkDoor($: EngineInterface, id: string): Promise<DeckDoor
   }
 
   return {
+    id,
     // The way takes a second or two, and the computer's clock need not be this one's.
     staleMs: 45_000,
     title: async () => {
-      const r = await $.mcp.call('claude-code-remote', 'get_session', {})
-      const title = r.isError ? null : readAnswer(r.content.map(c => ('text' in c ? c.text : '')).join('\n'))?.title
+      const title = (await session($))?.title
       return typeof title === 'string' ? title : null
     },
     save: async (row: DeckRow) => {
