@@ -20,6 +20,7 @@ test('each rule can be switched off on its own, and an unknown archive mode asks
   // A chat another chat started is archived by that one and asks nothing.
   expect(rules({ ...none, archive: 'ask' })).toContain('If another chat started this one, do not offer it')
   expect(rules({ ...none, computer: true })).toContain('A chat that runs other chats does not connect to the computer itself')
+  expect(rules({ ...none, computer: true })).toContain('short and plain, one step per call')
   expect(rules({ ...none, archive: 'auto' })).toContain('archive it without asking')
   // Merging: on green by default, on the person's word with 'ask' or a value nobody knows.
   expect(rules({ ...none, pullRequests: true })).toContain('Merge it yourself as soon as it is green')

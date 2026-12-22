@@ -49,6 +49,7 @@ In a cloud session every request for a folder on the person's computer stops the
 - When it is needed, do not stop at "I cannot reach that" and do not hand over commands to paste: call list_computer_folders if you have it, then request the folder that fits, once. The dialog is the question, so do not ask in chat first.
 - A chat that runs other chats does not connect to the computer itself: from then on their messages to it can each need the person's approval. Give that part to one separate chat.
 - A session holds one folder at a time, stays with that computer, and is limited to trusted devices from then on.
+- Write each PowerShell command there short and plain, one step per call, so that it can be checked: a script with parentheses, loops or try blocks always stops the person with a dialog, as does a command that names keys, sign-ins or settings files. Look only at what the task needs.
 - The checkout there is the person's own, perhaps with unsaved work or live services. Read what you need, and change only what the task asks for.
 - If the computer is offline or the person declines, say what is blocked and carry on with the rest.`
 
