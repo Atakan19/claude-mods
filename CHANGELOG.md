@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- **tidy** 0.3.1: cloud sessions ask for your computer only when you want something done there or the task cannot be finished without it, no longer for a check before a merge.
+- **repository**: `.claude/settings.json` lets Claude merge this repository's pull requests in auto mode without asking.
 - **cockpit** 0.7.1: the cards stand at the lower edge of the pane and move down when one goes. A click on a cloud chat's card opens the chat and takes the card away.
 - **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.
 

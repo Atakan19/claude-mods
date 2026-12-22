@@ -22,6 +22,9 @@ test('each rule can be switched off on its own, and an unknown archive mode asks
   expect(rules({ ...none, pullRequests: true })).toContain('Merge it yourself as soon as it is green')
   expect(rules({ ...none, pullRequests: true, merge: 'ask' })).not.toContain('Merge it yourself')
   expect([undefined, 'green', 'ask', 'gren'].map(mergeMode)).toEqual(['green', 'green', 'ask', 'ask'])
+  // Each request for the computer is a dialog: only for what cannot be done without it.
+  expect(rules({ ...none, computer: true })).toContain('request one only when the person asked')
+  expect(rules({ ...none, pullRequests: true })).not.toContain('computer')
   expect(archiveMode('nonsense')).toBe('ask')
   expect(archiveMode(undefined)).toBe('ask')
 })
