@@ -1,6 +1,6 @@
 {
   "name": "tidy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "House rules for every session: working on its own, finished worktrees and chats, pull requests, use of your computer",
   "author": { "name": "Atakan19" },
   "userConfig": {
@@ -9,6 +9,6 @@
     "archive": { "type": "string", "title": "Archive finished chats", "description": "ask: Claude offers to archive a finished chat; auto: it archives without asking; off: no rule", "options": ["ask", "auto", "off"], "default": "ask" },
     "pullRequests": { "type": "boolean", "title": "Pull requests", "description": "Claude opens a pull request for finished work, watches it and fixes failing checks, conflicts and review comments", "default": true },
     "merge": { "type": "string", "title": "Merge pull requests", "description": "green: Claude merges its own pull request once everything is green; ask: merging takes your word", "options": ["green", "ask"], "default": "green" },
-    "computer": { "type": "boolean", "title": "Your computer", "description": "Cloud sessions ask to use your computer when a task needs something only it has", "default": true }
+    "computer": { "type": "boolean", "title": "Your computer", "description": "Cloud sessions ask to use your computer only when a task cannot be done without it", "default": true }
   }
 }
