@@ -1,4 +1,4 @@
-import type { Elements, EngineInterface, On } from 'claude-code'
+import type { Elements, EngineInterface, On, RenderChildren } from 'claude-code'
 
 import type { Card } from '../types'
 import { askView, dropAsks } from './ask'
@@ -24,10 +24,11 @@ let isOurs = false
 
 // Brings the pane up for a card; whether the surface has a place for it.
 export async function openForCard($: EngineInterface): Promise<boolean> {
-  if ((await $.ui.panes().catch(() => [])).some(p => p.id === PANE)) {
+  const pane = (await $.ui.panes().catch(() => [])).find(p => p.id === PANE)
+  if (pane) {
     // Below a long pane the card would go unseen.
     void $.ui.scroll({ in: PANE, to: 'end' }).catch(() => {})
-    return true
+    return pane.isPlaced
   }
   isOurs = true
   // No `focus`: a key typed for the prompt must never answer.
@@ -44,10 +45,11 @@ export async function closeAfterCard($: EngineInterface) {
   if (await hasCards($)) await openForCard($)
 }
 
-export async function showCard($: EngineInterface, card: Card) {
-  if (!isOn || !(await $.session.surfaces()).includes('desktop')) return
+// Whether the card is in view: then no toast says the same.
+export async function showCard($: EngineInterface, card: Card): Promise<boolean> {
+  if (!isOn || !(await $.session.surfaces()).includes('desktop')) return false
   await setCards($, list => [card, ...list.filter(c => c.id !== card.id)].slice(0, 12))
-  await openForCard($)
+  return openForCard($)
 }
 export async function patchCard($: EngineInterface, id: string, patch: Partial<Card>) {
   await setCards($, list => list.map(c => (c.id === id ? { ...c, ...patch } : c)))
@@ -77,47 +79,57 @@ export async function isArmed($: EngineInterface) {
   return (await $.clock.now()) - since >= ARM_MS
 }
 
-function cardView($: EngineInterface, { Box, Text, Button, Svg, Link }: Ui, card: Card) {
-  const isFailed = card.kind === 'failed'
+// A small card at the right edge: the sign, whose it is, what it wants, ✕. One with much to read takes the
+// whole width.
+const CARD_W = 32
+const MAX_SMALL = 160
+type Frame = { id: string; kind: Card['kind']; title: string; text?: string; code?: string; url?: string; isWide?: boolean; onClose: () => unknown; children?: RenderChildren }
+export function cardFrame({ Box, Text, Button, Svg, Link }: Ui, { id, kind, title, text, code, url, isWide, onClose, children }: Frame) {
+  const isFailed = kind === 'failed'
+  const isSmall = !isWide && (code?.length ?? 0) <= MAX_SMALL && (text?.length ?? 0) <= MAX_SMALL * 2
+  // The words are the way into the chat: only a link opens one, and it holds text alone.
+  const line = (words: string) => (url ? <Link href={url} label={words} /> : words)
+  return (
+    <Box key={id} flexDirection="column" alignSelf={isSmall ? 'flex-end' : 'auto'} {...(isSmall ? { width: CARD_W } : {})} gap="xs" paddingX={1} backgroundColor={C.card} borderStyle="round" borderColor={isFailed ? NOTICE.failedLine : C.line}>
+      <Box flexDirection="row" gap={1} alignItems="flex-start">
+        <Svg source={noticeSvg(kind)} alt="" width={16} height={20} />
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text weight="medium" {...(isFailed ? { color: NOTICE.failed } : {})}>{line(title)}</Text>
+          {text ? <Text dimColor>{line(text)}</Text> : null}
+        </Box>
+        <Button key={`${id}/close`} plain dimColor label="✕" onPress={() => onClose()} />
+      </Box>
+      {code ? (
+        <Box mono backgroundColor={C.card} paddingX={1}>
+          <Text>{code}</Text>
+        </Box>
+      ) : null}
+      {children}
+    </Box>
+  )
+}
+
+function cardView($: EngineInterface, ui: Ui, card: Card) {
+  const { Box, Button } = ui
   const buttons = buttonsOf(card)
   const press = async (value: string) => {
     if (!(await isArmed($))) return
     await dropCard($, card.id)
     if (value !== 'close') await answerCard($, card, value)
   }
-  return (
-    <Box key={card.id} flexDirection="column" gap="xs" paddingX={1} backgroundColor={C.card} borderStyle="round" borderColor={isFailed ? NOTICE.failedLine : C.line}>
-      <Box flexDirection="row" gap={1} alignItems="flex-start">
-        <Svg source={noticeSvg(card.kind)} alt="" width={16} height={20} />
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text weight="medium" {...(isFailed ? { color: NOTICE.failed } : {})}>{card.url ? <Link href={card.url} label={card.title} /> : card.title}</Text>
-        </Box>
-        <Button key={`${card.id}/close`} plain dimColor label="✕" onPress={() => press('close')} />
+  const children =
+    buttons.length > 0 ? (
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        {buttons.map(b => (
+          <Button key={`${card.id}/${b.value}`} label={b.label} {...(b.isMain ? { variant: 'primary' as const } : {})} onPress={() => press(b.value)} />
+        ))}
       </Box>
-      {card.text ? <Text dimColor>{card.text}</Text> : null}
-      {card.code ? (
-        <Box mono backgroundColor={C.card} paddingX={1}>
-          <Text>{card.code}</Text>
-        </Box>
-      ) : null}
-      {buttons.length > 0 || card.url ? (
-        <Box flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
-          {buttons.map(b => (
-            <Button key={`${card.id}/${b.value}`} label={b.label} {...(b.isMain ? { variant: 'primary' as const } : {})} onPress={() => press(b.value)} />
-          ))}
-          {card.url ? (
-            <Text size="footnote">
-              <Link href={card.url} label={t().cardOpen} />
-            </Text>
-          ) : null}
-        </Box>
-      ) : null}
-    </Box>
-  )
+    ) : null
+  return cardFrame(ui, { ...card, onClose: () => press('close'), children })
 }
 
 // Registered before the pane, so the cards stand below it; with the pane switched off they stand alone.
-export function registerCards(on: On, isForChats: boolean) {
+export function registerCards(on: On, isForChats: boolean, hasPane: boolean) {
   isOn = isForChats
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     if (e.surface !== 'desktop') return next(e)
@@ -134,8 +146,9 @@ export function registerCards(on: On, isForChats: boolean) {
     const ui = $.ui.resolve(e)
     const { Box } = ui
     return (
-      <Box flexDirection="column" gap={1}>
+      <Box flexDirection="column" gap={1} {...(hasPane ? { minHeight: '100%' } : {})}>
         {pane}
+        {hasPane ? <Box flexGrow={1} /> : null}
         {cards.map(card => cardView($, ui, card))}
         {asks.map(ask => askView($, ui, ask))}
       </Box>

@@ -171,21 +171,27 @@ export async function offerWrap($: EngineInterface) {
 }
 
 const cardId = (c: Chat) => `chat:${c.id}`
+// The service names a permission in English, whatever the chat speaks.
+const reasonOf = (text: string) => {
+  const tool = /^Approve or deny (\S.*)$/.exec(text)?.[1]
+  return tool ? t().cardWaits(tool) : text
+}
 const urlOf = (c: Chat) => (/^session_\w+$/.test(c.id) ? `https://claude.ai/code/${c.id}` : undefined)
 // A chat's news as a card where there is something to press or it failed; the toast alone tells the rest.
 export function cardOf(c: Chat, at: number): Card | null {
+  // The sign says what kind it is, the title whose; the reason stands below.
   const title = c.title || t().chatUntitled
   const url = urlOf(c)
   const base = { id: cardId(c), at, ...(url ? { url } : {}) }
-  if (c.state === 'failed') return { ...base, kind: 'failed', title: t().chatFailed(title), ...(c.text ? { text: c.text } : {}) }
+  if (c.state === 'failed') return { ...base, kind: 'failed', title, text: c.text ?? t().failedShort }
   if (c.state !== 'waiting') return null
   const ask = c.ask
   // A cloud chat is answered over there: a message from here reaches it as another session's word, which
   // it rightly takes for no approval.
-  if (!ask) return c.text ? { ...base, kind: 'waiting', title: t().chatWaits(title), text: c.text } : null
-  if (ask.kind === 'question') return ask.options ? { ...base, kind: 'question', title: t().cardAsks(title), text: ask.text, askId: ask.id, options: ask.options } : null
+  if (!ask) return c.text ? { ...base, kind: 'waiting', title, text: reasonOf(c.text) } : null
+  if (ask.kind === 'question') return ask.options ? { ...base, kind: 'question', title, text: ask.text, askId: ask.id, options: ask.options } : null
   // A long call is read where it is asked.
-  return ask.text.length <= MAX_CODE ? { ...base, kind: 'waiting', title: t().cardWaits(title), text: ask.explain || ask.tool, code: ask.text, askId: ask.id } : null
+  return ask.text.length <= MAX_CODE ? { ...base, kind: 'waiting', title, text: ask.explain || t().cardWaits(ask.tool), code: ask.text, askId: ask.id } : null
 }
 
 // The person pressed a button on a card: the chat that asked fetches the answer from the store. One
@@ -213,9 +219,9 @@ async function tell($: EngineInterface, found: Chat[], sounds: boolean, toasts: 
     const kind = c.state === 'waiting' ? 'decision' : c.state === 'failed' ? 'error' : 'done'
     const say = c.state === 'waiting' ? t().chatWaits : c.state === 'failed' ? t().chatFailed : t().chatDone
     const card = cardOf(c, at)
-    // Several at once: a toast each, one sound.
-    alert($, kind, sounds && i === 0, toasts, say(c.title || t().chatUntitled) + (c.text && !card?.askId && c.state !== 'failed' ? `: ${c.text}` : ''))
-    if (card) await showCard($, card)
+    const isInView = card !== null && (await showCard($, card).catch(() => false))
+    // Several at once: one sound. A card in view needs no toast that says the same.
+    alert($, kind, sounds && i === 0, toasts && !isInView, say(c.title || t().chatUntitled) + (c.text && !card?.askId && c.state !== 'failed' ? `: ${reasonOf(c.text)}` : ''))
   }
 }
 

@@ -82,19 +82,20 @@ test('an app that was quit leaves its page behind: nothing is told to nobody, an
   expect(toasts).toEqual([])
   await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
   await clock.advance(10_000)
-  expect(toasts).toEqual(['“Tradebase” is waiting for you: Approve or deny Bash'])
+  // Its card is in view, so no toast says the same.
+  expect(toasts).toEqual([])
   // Told once: the next visit does not repeat it, the card still stands.
   await $.session.detach({ surface: 'desktop', clientId: 'page-2', reason: 'detach' })
   await clock.advance(10_000)
   await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
   await clock.advance(10_000)
-  expect(toasts.length).toBe(1)
   const pane = await $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const)
-  expect(await pane.find({ type: 'Text', text: 'Approve or deny Bash' })).toBeTruthy()
-  expect(await pane.find({ type: 'Link', text: 'Open chat' })).toBeTruthy()
+  // The words themselves lead into the chat.
+  expect(await pane.find({ type: 'Link', text: 'Tradebase' })).toBeTruthy()
+  expect(await pane.find({ type: 'Link', text: 'Permission needed: Bash' })).toBeTruthy()
   state = 'WORKING'
   await clock.advance(10_000)
-  expect(await pane.find({ type: 'Text', text: 'Approve or deny Bash' })).toBeFalsy()
+  expect(await pane.find({ type: 'Link', text: 'Permission needed: Bash' })).toBeFalsy()
   await pane.unmount()
 })
 

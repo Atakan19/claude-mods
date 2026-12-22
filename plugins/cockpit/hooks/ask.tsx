@@ -3,11 +3,10 @@ import type { EngineInterface, On } from 'claude-code'
 import type { Ask, Question } from '../types'
 import { explainCall } from './brief'
 import type { Ui } from './cards'
-import { closeAfterCard, isArmed, MAX_CODE, openForCard } from './cards'
+import { cardFrame, closeAfterCard, isArmed, MAX_CODE, openForCard } from './cards'
 import { ANSWER_EVERY, noteOwnState, offerAsk, takeAnswer } from './chats'
 import { alert } from './data'
 import { t } from './i18n'
-import { C, noticeSvg } from './look'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
 
 // Claude waits for the person: a permission prompt or a question gets a card at the foot of the cockpit pane that answers it,
@@ -215,10 +214,13 @@ export function dropAsks() {
   for (const a of open.values()) a.settle()
 }
 
-export function askView($: EngineInterface, { Box, Text, Button, Svg }: Ui, ask: Ask) {
+export function askView($: EngineInterface, ui: Ui, ask: Ask) {
+  const { Box, Text, Button } = ui
   const id = ask.id
   const given = ask.answers ?? []
   const q = ask.questions?.[given.length]
+  // Choices with a line on each need the room.
+  const isLong = q?.options.some(o => o.description) ?? false
   const press = async (value?: string) => {
     if (await isArmed($)) await settle($, id, value)
   }
@@ -229,18 +231,10 @@ export function askView($: EngineInterface, { Box, Text, Button, Svg }: Ui, ask:
     else await setAsks($, list => list.map(a => (a.id === id ? { ...a, answers } : a)))
   }
   const title = !q ? t().askWants(ask.by ?? 'Claude', ask.tool) : ask.questions!.length > 1 ? t().askStep(given.length + 1, ask.questions!.length) : t().needsAnswer
-  return (
-    <Box key={id} flexDirection="column" gap="xs" paddingX={1} backgroundColor={C.card} borderStyle="round" borderColor={C.line}>
-      <Box flexDirection="row" gap={1} alignItems="flex-start">
-        <Svg source={noticeSvg(q ? 'question' : 'waiting')} alt="" width={16} height={20} />
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text weight="medium">{title}</Text>
-        </Box>
-        <Button key={`${id}/close`} plain dimColor label="✕" onPress={() => press()} />
-      </Box>
-      {q ? <Text>{q.question}</Text> : ask.explain ? <Text dimColor>{ask.explain}</Text> : null}
-      {q ? (
-        q.options.map((o, i) => (
+  const children = q ? (
+    <Box flexDirection="column" gap="xs">
+      <Box flexDirection={isLong ? 'column' : 'row'} flexWrap={isLong ? 'nowrap' : 'wrap'} gap={isLong ? 'xs' : 1}>
+        {q.options.map((o, i) => (
           <Box key={`o${given.length}-${i}`} flexDirection="row" gap={1} alignItems="center">
             <Button key={`${id}/${given.length}-${i}`} label={o.label} onPress={() => pick(o.label)} />
             {o.description ? (
@@ -249,19 +243,16 @@ export function askView($: EngineInterface, { Box, Text, Button, Svg }: Ui, ask:
               </Box>
             ) : null}
           </Box>
-        ))
-      ) : (
-        <Box mono backgroundColor={C.card} paddingX={1}>
-          <Text>{ask.text}</Text>
-        </Box>
-      )}
-      {q ? null : (
-        <Box flexDirection="row" gap={1}>
-          <Button key={`${id}/deny`} label={t().askDeny} onPress={() => press('deny')} />
-          <Button key={`${id}/allow`} variant="primary" label={t().askAllow} onPress={() => press('allow')} />
-        </Box>
-      )}
-      <Text dimColor size="footnote">{q ? t().askOwnWords : t().askNote}</Text>
+        ))}
+      </Box>
+      <Text dimColor size="footnote">{t().askOwnWords}</Text>
+    </Box>
+  ) : (
+    <Box flexDirection="row" gap={1}>
+      <Button key={`${id}/deny`} label={t().askDeny} onPress={() => press('deny')} />
+      <Button key={`${id}/allow`} variant="primary" label={t().askAllow} onPress={() => press('allow')} />
     </Box>
   )
+  const text = q ? q.question : ask.explain
+  return cardFrame(ui, { id, kind: q ? 'question' : 'waiting', title, isWide: isLong, ...(text ? { text } : {}), ...(q ? {} : { code: ask.text }), onClose: () => press(), children })
 }
