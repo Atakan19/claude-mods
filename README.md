@@ -75,6 +75,14 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config pane=f
 
 The full option table is in the [cockpit README](plugins/cockpit#take-only-what-you-want).
 
+## Also here: tidy
+
+A small mod without any UI. It tells Claude in every session to remove its finished worktrees and to archive finished chats. See the [tidy README](plugins/tidy).
+
+```bash
+claude plugin install tidy --marketplace Atakan19/claude-mods
+```
+
 ## Compatibility
 
 Developed and tested against Claude Code **2.1.314**, in the terminal and the desktop app. cockpit uses Claude Code's plugin and mod API, so older versions may lack parts of it; put `claude --version` in any bug report.
