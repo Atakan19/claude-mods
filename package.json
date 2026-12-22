@@ -2,7 +2,7 @@
   "name": "claude-mods",
   "version": "0.2.0",
   "private": true,
-  "description": "Mods for Claude Code: cockpit, a session band, pane and reply line, and tidy, house rules for finished worktrees and chats.",
+  "description": "Mods for Claude Code: cockpit, a session band, pane and reply line, and tidy, house rules for every session.",
   "keywords": ["claude-code", "claude-code-plugin", "plugin", "mod", "cockpit", "tokens", "marketplace"],
   "license": "MIT",
   "author": "Atakan19",

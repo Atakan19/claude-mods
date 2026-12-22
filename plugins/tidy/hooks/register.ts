@@ -4,7 +4,12 @@ import { archiveMode, rules } from './rules'
 
 // Adds the rules to the system prompt; it runs no command and deletes nothing itself.
 export const register: Register = (on, options) => {
-  const text = rules(options.worktrees !== false, archiveMode(options.archive))
+  const text = rules({
+    worktrees: options.worktrees !== false,
+    archive: archiveMode(options.archive),
+    pullRequests: options.pullRequests !== false,
+    computer: options.computer !== false,
+  })
   if (text === null) return
   on('prompt.compose', async ($, e, next) => {
     const { sections } = await next(e)

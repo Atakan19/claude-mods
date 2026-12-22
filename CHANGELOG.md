@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **tidy** 0.2.0: two more rules, each with its own option. `pullRequests`: Claude watches the pull requests it opens and fixes what fails. `computer`: cloud sessions ask to use your computer when a task needs something only it has. A project's own, more specific instructions win over all rules.
 - **tidy** 0.1.0: puts two rules into every session's system prompt. Claude removes the worktrees it made once their work has landed, and offers to archive a finished chat (`archive=auto`: does it without asking).
 
 ## [0.2.0] - 2026-12-22
