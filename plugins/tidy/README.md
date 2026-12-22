@@ -5,7 +5,7 @@ Two house rules for every Claude Code session:
 - **Worktrees:** once the work in a worktree has landed, Claude removes the worktree and its local branch.
 - **Chats:** once a chat is finished, Claude offers to archive it. Chats it started itself are archived when they are done.
 
-tidy adds these rules to the system prompt (about 600 tokens). It runs no command and deletes nothing itself; Claude does the cleanup with its usual tools and permissions. The rules are instructions, not a lock: Claude can still miss one.
+tidy adds these rules to the system prompt (about 500 tokens). It runs no command and deletes nothing itself; Claude does the cleanup with its usual tools and permissions. The rules are instructions, not a lock: Claude can still miss one.
 
 ## What stays
 
