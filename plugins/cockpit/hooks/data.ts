@@ -286,11 +286,13 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     } catch {}
     return r
   })
-  on('tool.call', { tool: 'ProposeGoal' }, async ($, e, next) => {
+  // Not in every build's tool types, so matched by pattern and read with a check.
+  on('tool.call', { tool: /^ProposeGoal$/ }, async ($, e, next) => {
     const r = await next(e)
     try {
-      if (e.agentId === undefined && !('deny' in r) && !r.isError && typeof e.condition === 'string') {
-        await addGoal($, { condition: e.condition.slice(0, 200), at: await $.clock.now(), by: 'claude', endedAt: null })
+      const condition = (e as { condition?: unknown }).condition
+      if (e.agentId === undefined && !('deny' in r) && !r.isError && typeof condition === 'string') {
+        await addGoal($, { condition: condition.slice(0, 200), at: await $.clock.now(), by: 'claude', endedAt: null })
       }
     } catch {}
     return r

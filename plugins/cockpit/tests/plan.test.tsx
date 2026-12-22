@@ -79,7 +79,7 @@ test('the band shows the task list a TaskCreate call made', { options: { languag
       plugin: 'cockpit',
       component: 'AbovePrompt',
       surface,
-      props: { hasSurvey: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+      props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
     })
     expect(await band.find({ type: 'Text', text: /Aufgaben/ })).toBeTruthy()
     await band.unmount()
@@ -140,7 +140,7 @@ test('with planTool on, each progress plan gets a bar of its own', { options: { 
       plugin: 'cockpit',
       component: 'AbovePrompt',
       surface,
-      props: { hasSurvey: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+      props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
     })
     expect(await band.find({ type: 'Text', text: /Release pipeline/ })).toBeTruthy()
     expect(await band.find({ type: 'Text', text: /Doku/ })).toBeTruthy()
@@ -182,7 +182,7 @@ test('a list left standing turns its pill amber after 15 calls, until it moves',
       plugin: 'cockpit',
       component: 'AbovePrompt',
       surface: 'terminal',
-      props: { hasSurvey: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+      props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
     })
     const found = (await band.find({ type: 'Text', text: '⏳' })) ? '⏳' : (await band.find({ type: 'Text', text: '●' })) ? '●' : ''
     await band.unmount()
@@ -229,7 +229,7 @@ test("the band's ✕ hides a bar there only; the pane keeps the list", { options
 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'TodoWrite', todos: [{ content: 'Folien planen', status: 'in_progress', activeForm: '' }] })
-  const props = { hasSurvey: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} }
+  const props = { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} }
   const band = await $.ui.mount({ plugin: 'cockpit', component: 'AbovePrompt', surface: 'desktop', props })
   await band.press({ key: 'close-plan' })
   await band.unmount()
