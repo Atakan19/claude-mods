@@ -77,7 +77,7 @@ The full option table is in the [cockpit README](plugins/cockpit#take-only-what-
 
 ## Also here: tidy
 
-A small mod without any UI. It gives Claude the same house rules in every session, on your computers and in the cloud: work on its own instead of asking at every step, clean up finished worktrees and chats, look after its pull requests and merge them once green, use your computer when a task needs it. See the [tidy README](plugins/tidy).
+A small mod without any UI. It gives Claude the same house rules in every session, on your computers and in the cloud: work on its own instead of asking at every step, clean up finished worktrees and chats, look after its pull requests and merge them once green, use your computer only when a task cannot be done without it. See the [tidy README](plugins/tidy).
 
 ```bash
 claude plugin install tidy --marketplace Atakan19/claude-mods
