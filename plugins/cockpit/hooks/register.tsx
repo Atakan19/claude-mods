@@ -2,6 +2,8 @@ import type { Register } from 'claude-code'
 
 import { registerAsk } from './ask'
 import { registerBand } from './band'
+import { setBrief } from './brief'
+import { registerCards } from './cards'
 import { registerData } from './data'
 import { handoffTokens, registerHandoff } from './handoff'
 import { registerPane } from './pane'
@@ -13,10 +15,12 @@ import { registerSpinner } from './spinner'
 export const register: Register = (on, options) => {
   const handoffAt = handoffTokens(options.handoffAtK ?? 200)
   const otherChats = options.otherChats !== false
+  setBrief(options.explain !== false)
   registerData(on, options.toasts !== false, options.pane !== false, options.sounds !== false, options.language, options.planTool === true, handoffAt, otherChats)
   // A hint only: past the size the band recommends /handoff, and the person decides when.
   if (handoffAt > 0) registerHandoff(on)
   registerAsk(on, options.toasts !== false, options.sounds !== false, options.approve !== false, otherChats)
+  if (options.toasts !== false && options.cards !== false) registerCards(on)
   if (options.plan !== false) registerPlan(on)
   // Off by default: the tool's description costs tokens on every request.
   if (options.planTool === true) registerPlanTool(on)

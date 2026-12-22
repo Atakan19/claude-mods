@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Activity, AgentRow, Ask, Env, Goal, HandoffState, Live, Plan, Running, SessionEvent, Shell, Subchat, ToolPlan, Touch, Turn } from '../types'
+import type { Activity, AgentRow, Ask, Card, Env, Goal, HandoffState, Live, Plan, Running, SessionEvent, Shell, Subchat, ToolPlan, Touch, Turn } from '../types'
 
 export const PANE = 'cockpit'
 // The history, opened as a dialog from the pane.
@@ -51,6 +51,14 @@ export async function getAsks($: EngineInterface) {
 }
 export async function setAsks($: EngineInterface, fn: (prev: Ask[]) => Ask[]) {
   await update($, asks, fn)
+}
+// The cards over the chat's top right corner, the newest first.
+const cards = atom({ plugin: 'cockpit', key: 'cards' } as const, [])
+export async function getCards($: EngineInterface) {
+  return read($, cards)
+}
+export async function setCards($: EngineInterface, fn: (prev: Card[]) => Card[]) {
+  await update($, cards, fn)
 }
 // Whether the repo card's details are folded open.
 const repoOpen = atom({ plugin: 'cockpit', key: 'repoOpen' } as const, false)

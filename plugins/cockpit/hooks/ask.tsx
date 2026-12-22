@@ -1,12 +1,17 @@
 import type { EngineInterface, On } from 'claude-code'
 
-import { noteOwnState } from './chats'
+import type { Question } from '../types'
+import { explainCall } from './brief'
+import { MAX_CODE, setFloat } from './cards'
+import { ANSWER_EVERY, noteOwnState, offerAsk, takeAnswer } from './chats'
 import { alert } from './data'
 import { t } from './i18n'
+import { C } from './look'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
 
-// Claude waits for the person: one toast says for what, and a permission prompt also gets a card beside the
-// chat with Allow and Deny. The app's own dialog stays up; whichever is answered first counts.
+// Claude waits for the person: a permission prompt or a question gets a card beside the chat that answers it,
+// and another chat of this computer may answer it from a card of its own; where no card shows, a toast says
+// for what. The app's own dialog stays up; whichever is answered first counts.
 
 const PREFIX = 'cockpit-ask-'
 // A card shows the whole call or is not shown: nobody should allow what they cannot read.
@@ -37,6 +42,18 @@ export function askText(input: unknown) {
   return plain(rows.map(([name, v]) => `${name}: ${show(v)}`).join('\n'))
 }
 
+// A question's choices, where a press on one answers it: one choice each, no form fields.
+export function readQuestions(input: unknown): Question[] | null {
+  const list = argsOf(input).questions
+  if (!Array.isArray(list) || list.length === 0) return null
+  const read = list.map(argsOf).map(q => {
+    const options = Array.isArray(q.options) ? q.options.map(argsOf).filter(o => typeof o.label === 'string') : []
+    if (typeof q.question !== 'string' || q.multiSelect === true || options.length < 2 || (q.kind !== undefined && q.kind !== 'choice')) return null
+    return { question: plain(q.question), options: options.map(o => ({ label: plain(String(o.label)), ...(typeof o.description === 'string' && o.description ? { description: plain(o.description) } : {}) })) }
+  })
+  return read.every(q => q !== null) ? (read as Question[]) : null
+}
+
 // Whether a card may answer for this call; `isWindows`: PowerShell elsewhere runs on the person's computer.
 export function isAnswerable(tool: string, input: unknown, isWindows: boolean) {
   if (OWN_DIALOG.test(tool) || DEVICE.test(tool) || '_host' in argsOf(input)) return false
@@ -52,7 +69,8 @@ export function askLabel(tool: string, input: unknown) {
   return `${tool.replace(/^mcp__/, '').replace(/__/g, ' · ')}${line ? ` (${line.length > 60 ? `${line.slice(0, 59)}…` : line})` : ''}`
 }
 
-type Open = { tool: string; by: string | undefined; input: Args }
+// `settle` ends the wait: with what was pressed, or nothing when the app's dialog was answered.
+type Open = { tool: string; by: string | undefined; input: Args; isPlaced: boolean; settle: (value?: string) => void }
 const open = new Map<string, Open>()
 let count = 0
 let waits = 0
@@ -67,11 +85,29 @@ async function say($: EngineInterface, text: string, sounds: boolean, toasts: bo
   await alert($, 'decision', sounds, toasts, text)
 }
 
+async function settle($: EngineInterface, id: string, value?: string) {
+  open.get(id)?.settle(value)
+  await $.ui.close({ id })
+}
+
+// Asks the store for what the person pressed in another chat, until the ask is over.
+function listen($: EngineInterface, id: string, askId: string, isOffered: (value: string) => boolean) {
+  $.clock.after(ANSWER_EVERY, () => {
+    if (!open.has(id)) return
+    void takeAnswer($, askId)
+      .then(async value => {
+        if (value !== null && isOffered(value)) await settle($, id, value)
+        else listen($, id, askId, isOffered)
+      })
+      .catch(() => listen($, id, askId, isOffered))
+  })
+}
+
 // The call is settled (answered in the app's dialog, say): its card goes.
 export async function askOver($: EngineInterface, e: { tool: string; agentId?: string }) {
   for (const [id, a] of open) {
     if (a.tool !== e.tool || a.by !== e.agentId) continue
-    if (Object.entries(a.input).every(([name, v]) => JSON.stringify((e as Args)[name]) === JSON.stringify(v))) await $.ui.close({ id })
+    if (Object.entries(a.input).every(([name, v]) => JSON.stringify((e as Args)[name]) === JSON.stringify(v))) await settle($, id)
   }
 }
 
@@ -79,16 +115,18 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
   on('session.state', async ($, e, next) => {
     if (otherChats) void noteOwnState($, e.status).catch(() => {})
     isWaiting = e.status === 'waiting'
+    // While this chat asks, the app takes the floating cards away.
+    if (isWaiting) setFloat(false)
     waits += 1
     const mine = waits
     if (isWaiting) {
       const isPermission = e.waitingFor === 'permission prompt'
       $.clock.after(SETTLE_MS, () => {
-        if (mine === waits) void say($, isPermission ? t().needsPermission(lastAsk) : t().needsAnswer, sounds, toasts).catch(() => {})
+        if (mine === waits && ![...open.values()].some(a => a.isPlaced)) void say($, isPermission ? t().needsPermission(lastAsk) : t().needsAnswer, sounds, toasts).catch(() => {})
       })
     } else {
       lastAsk = ''
-      for (const id of open.keys()) void $.ui.close({ id }).catch(() => {})
+      for (const id of open.keys()) void settle($, id).catch(() => {})
     }
     return next(e)
   })
@@ -110,22 +148,59 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
       return answer
     }
     lastAsk = askLabel(e.tool_name, e.tool_input)
-    if (!cards || !isAnswerable(e.tool_name, e.tool_input, /^[A-Za-z]:/.test($.plugin.root))) return answer
+    const questions = e.tool_name === 'AskUserQuestion' ? readQuestions(e.tool_input) : null
+    if (!cards || !(questions || isAnswerable(e.tool_name, e.tool_input, /^[A-Za-z]:/.test($.plugin.root)))) return answer
     // In the terminal the engine's prompt already is where the person looks.
-    if (!(await $.session.surfaces()).includes('desktop')) return answer
+    const isDesktop = (await $.session.surfaces()).includes('desktop')
+    if (!isDesktop && !otherChats) return answer
 
     count += 1
     const id = `${PREFIX}${count}`
     const by = agent ? (row?.description ?? 'Agent') : undefined
-    await setAsks($, list => [...list.filter(a => a.id !== id), { id, tool: e.tool_name, text: askText(e.tool_input), ...(by ? { by } : {}) }])
-    open.set(id, { tool: e.tool_name, by: e.agent_id, input: argsOf(e.tool_input) })
+    const text = questions ? questions.map(q => q.question).join('\n') : askText(e.tool_input)
+    const pressed = new Promise<string | undefined>(resolve => {
+      open.set(id, { tool: e.tool_name, by: e.agent_id, input: argsOf(e.tool_input), isPlaced: false, settle: resolve })
+    })
     try {
-      // No `focus`: a key typed for the prompt must never answer.
-      const closed = await $.ui.open({ id, title: t().askTitle, wait: true })
-      const value = closed.isPlaced ? closed.value : undefined
+      if (isDesktop) {
+        await setAsks($, list => [...list.filter(a => a.id !== id), { id, tool: e.tool_name, text, ...(by ? { by } : {}), ...(questions ? { questions } : {}) }])
+        // No `focus`: a key typed for the prompt must never answer.
+        const placed = await $.ui.open({ id, title: questions ? t().askQuestion : t().askTitle })
+        const mine = open.get(id)
+        if (mine) mine.isPlaced = placed.isPlaced
+        if (placed.isPlaced && isWaiting) saidAt = await $.clock.now()
+        if (!placed.isPlaced && !otherChats) return answer
+      }
+      // Another chat's card takes one question; more of them, or a long call, it only names.
+      const only = questions?.length === 1 ? questions[0]! : undefined
+      const share = async (explain?: string) => {
+        if (!otherChats || !open.has(id)) return
+        const more = questions ? (only ? { options: only.options.map(o => o.label) } : {}) : explain ? { explain } : {}
+        await offerAsk($, { id: askId, kind: questions ? 'question' : 'permission', tool: e.tool_name, text, ...more })
+      }
+      const askId = `${(await $.clock.now()).toString(36)}-${await $.session.id().catch(() => 'x')}-${count}`
+      // Sharing may fail (no store, say); the card here works without it.
+      await share().catch(() => {})
+      if (otherChats && only) listen($, id, askId, v => /^o\d$/.test(v) && Number(v.slice(1)) < only.options.length)
+      else if (otherChats && !questions && text.length <= MAX_CODE) listen($, id, askId, v => v === 'allow' || v === 'deny')
+      if (!questions) {
+        void explainCall($, e.tool_name, text)
+          .then(async explain => {
+            if (explain === '' || !open.has(id)) return
+            await setAsks($, list => list.map(a => (a.id === id ? { ...a, explain } : a)))
+            await share(explain)
+          })
+          .catch(() => {})
+      }
+      const value = await pressed
+      if (value === undefined) return answer
+      if (questions) {
+        const given = only && /^o\d$/.test(value) ? [only.options[Number(value.slice(1))]!.label] : (JSON.parse(value) as string[])
+        const raw = argsOf(e.tool_input).questions as { question: string }[]
+        return { ...answer, decision: { behavior: 'allow', updatedInput: { ...argsOf(e.tool_input), answers: Object.fromEntries(raw.map((q, i) => [q.question, given[i]!])) } } }
+      }
       if (value === 'allow') return { ...answer, decision: { behavior: 'allow' } }
       if (value === 'deny') return { ...answer, decision: { behavior: 'deny', message: 'The person declined this call.' } }
-      // Closed without an answer: the app's dialog still asks.
       return answer
     } finally {
       open.delete(id)
@@ -135,20 +210,59 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
     // A failing card decides nothing.
     .catch(($, e, next) => next(e))
 
+  // Closed by hand without an answer: the app's dialog still asks.
+  on('ui.close', { id: /^cockpit-ask-/ }, async ($, e, next) => {
+    const r = await next(e)
+    if (e.origin.kind !== 'plugin') open.get(e.id)?.settle()
+    return r
+  })
+
   on('ui.render', { component: 'Pane', requestId: /^cockpit-ask-/ }, async ($, e, next) => {
     const ask = (await getAsks($)).find(a => a.id === e.requestId)
     if (!ask) return next(e)
     const { Box, Text, Button } = $.ui.resolve(e)
     const id = ask.id
+    const chip = (mark: string, color: string, title: string) => (
+      <Box flexDirection="row" gap={1} alignItems="center">
+        <Box backgroundColor={color} paddingX={1} flexShrink={0}>
+          <Text bold color="#ffffff">{mark}</Text>
+        </Box>
+        <Text bold>{title}</Text>
+      </Box>
+    )
+    if (ask.questions) {
+      const given = ask.answers ?? []
+      const q = ask.questions[given.length]
+      if (!q) return next(e)
+      const pick = async (label: string) => {
+        const answers = [...given, label]
+        if (answers.length === ask.questions!.length) await settle($, id, JSON.stringify(answers))
+        else await setAsks($, list => list.map(a => (a.id === id ? { ...a, answers } : a)))
+      }
+      return (
+        <Box flexDirection="column" gap={1} paddingX={1}>
+          {chip('?', C.chat, ask.questions.length > 1 ? t().askStep(given.length + 1, ask.questions.length) : t().needsAnswer)}
+          <Text>{q.question}</Text>
+          {q.options.map((o, i) => (
+            <Box key={`o${given.length}-${i}`} flexDirection="column" borderStyle="round" borderColor={C.chat} paddingX={1}>
+              <Button key={`pick${given.length}-${i}`} label={o.label} onPress={() => pick(q.options[i]!.label)} />
+              {o.description ? <Text dimColor>{o.description}</Text> : null}
+            </Box>
+          ))}
+          <Text dimColor>{t().askOwnWords}</Text>
+        </Box>
+      )
+    }
     return (
       <Box flexDirection="column" gap={1} paddingX={1}>
-        <Text bold>{t().askWants(ask.by ?? 'Claude', ask.tool)}</Text>
-        <Box mono borderStyle="round" borderColor="promptBorder" paddingX={1}>
+        {chip('!', C.warn, t().askWants(ask.by ?? 'Claude', ask.tool))}
+        {ask.explain ? <Text>{ask.explain}</Text> : null}
+        <Box mono borderStyle="round" borderColor={C.warn} paddingX={1}>
           <Text>{ask.text}</Text>
         </Box>
         <Box flexDirection="row" gap={1}>
-          <Button key="allow" variant="primary" label={t().askAllow} onPress={() => $.ui.close({ id, value: 'allow' })} />
-          <Button key="deny" label={t().askDeny} onPress={() => $.ui.close({ id, value: 'deny' })} />
+          <Button key="allow" variant="primary" label={t().askAllow} onPress={() => settle($, id, 'allow')} />
+          <Button key="deny" label={t().askDeny} onPress={() => settle($, id, 'deny')} />
         </Box>
         <Text dimColor>{t().askNote}</Text>
       </Box>
