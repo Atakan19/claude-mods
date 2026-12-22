@@ -5,11 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
 ### Added
-- **cockpit**: `/handoff`. Past `handoffAtK` (default 200k) the band recommends it and one toast says so; nothing runs on its own. `/handoff [compact] [note]` saves a note starting with where you stopped, then clears (or compacts) and leaves the pick-up prompt unsent in the box.
+- **cockpit** 0.2.0: `/handoff`. Past `handoffAtK` (default 200k) the band recommends it and one toast says so; nothing runs on its own. `/handoff [compact] [note]` saves a note starting with where you stopped, then clears (or compacts) and leaves the pick-up prompt unsent in the box.
 
 ### Fixed
-- **cockpit** 0.1.1: a pane you close by hand stays closed, also in later sessions, until you type `/cockpit`.
+- **cockpit** 0.2.0: a pane you close by hand stays closed, also in later sessions, until you type `/cockpit` (on `main` as 0.1.1 since 2026-12-12, together with `/handoff`).
+- **cockpit** 0.2.0: no more type warnings from `claude plugin validate`.
 
 ## [0.1.0] - 2026-11-12
 

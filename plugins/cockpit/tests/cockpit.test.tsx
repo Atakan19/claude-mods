@@ -54,7 +54,7 @@ test('band and reply line show one turn', { options: { language: 'de' } }, async
     plugin: 'cockpit',
     component: 'AbovePrompt',
     surface: 'desktop',
-    props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
   })
   expect(await band.find({ type: 'Text', text: '68k' })).toBeTruthy()
   expect(await band.find({ type: 'Text', text: '42%' })).toBeTruthy()
@@ -69,7 +69,7 @@ test('band and reply line show one turn', { options: { language: 'de' } }, async
     plugin: 'cockpit',
     component: 'AbovePrompt',
     surface: 'terminal',
-    props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
   })
   expect(await line.find({ type: 'Text', text: /cache/ })).toBeTruthy()
   expect(await line.find({ type: 'Text', text: /Explore code · Grep/ })).toBeTruthy()
@@ -157,7 +157,7 @@ test('English, with a tab and a pill switched off', { options: { language: 'en',
     plugin: 'cockpit',
     component: 'AbovePrompt',
     surface: 'desktop',
-    props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 120, scroll: { offset: 0, bodyRows: 10 }, view: {} },
   })
   const alts = (await band.findAll({ type: 'Svg' })).map(s => String(s.props.alt))
   expect(alts).not.toContain('Cache')

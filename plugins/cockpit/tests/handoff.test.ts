@@ -56,7 +56,7 @@ test('past the size it only recommends; /handoff saves, clears and leaves the pi
   expect(submitted).toEqual([])
   expect(commands).toEqual([])
 
-  await $.command.run({ command: 'handoff', args: 'tests still red' })
+  await $.command.run({ command: 'handoff', args: 'tests still red', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
   await clock.advance(1)
   expect(submitted).toHaveLength(1)
   expect(submitted[0]).toContain('"tests still red"')
