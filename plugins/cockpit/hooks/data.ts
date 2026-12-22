@@ -194,7 +194,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
     if (planTool) await startPlanTool($).catch(() => {})
     if (handoffAt > 0) await startHandoff($).catch(() => {})
     if (otherChats && sounds) startChats($)
-    if (deck) await startDeck($)
+    if (deck) await startDeck($, handoffAt)
     void dropOldNotes($).catch(() => {})
     // In the background: a slow repository must not hold up the session's start.
     void refreshEnv($)

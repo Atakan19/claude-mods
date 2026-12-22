@@ -2,6 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 
 import { dropDeckAsks } from './deck-ask'
 import { isDeckWrite, linkDoor } from './deck-link'
+import { beginHandoff } from './handoff'
 import { getLive } from './state'
 
 // A Stream Deck shows what Claude waits for and answers it. The way there is a folder in the person's home:
@@ -27,6 +28,8 @@ export type DeckRow = {
   // What the turn ended with: Claude's question and the answers it suggests.
   reply?: { id: string; text: string; options: string[] }
   usage?: { context: number; tokens: number; model: string; fiveHour?: number; sevenDay?: number }
+  // From this many tokens on /handoff is worth it; without it, it is off.
+  handoffAt?: number
 }
 
 // The way to the Stream Deck and back. `pace` is the time to the next look for orders.
@@ -55,6 +58,8 @@ type Waiting = { ask: DeckAsk; accept: (value: string) => boolean; settle: (valu
 let isOn = false
 let starting: Promise<unknown> = Promise.resolve()
 let isWaiting = false
+// The size in tokens from which /handoff is worth it; 0 where the person turned it off.
+let handoffAt = 0
 let door: DeckDoor | null = null
 let triedAt: number | null = null
 let row: DeckRow | null = null
@@ -155,6 +160,7 @@ async function obey($: EngineInterface, raw: string) {
     return
   }
   if (order.do === 'stop' && turnId !== null) await $.turn.abort({ turnId })
+  if (order.do === 'handoff' && turnId === null && handoffAt > 0) await beginHandoff($, 'clear')
   if (order.do === 'prompt' && isText(order.text)) {
     // An answer to a question that is no longer the last word goes nowhere.
     if (typeof order.replyId === 'string' && order.replyId !== row?.reply?.id) return
@@ -203,7 +209,7 @@ async function begin($: EngineInterface) {
   const folder = (await $.session.root()).split(/[\\/]/).filter(Boolean).at(-1) ?? ''
   door = found
   // Found in the middle of a turn: the chat is at work.
-  row = { v: 1, id: found.id ?? id, title: folder, folder, state: isWaiting ? 'waiting' : turnId === null ? 'idle' : 'working', at: now, beat: now, isOpen: (await $.session.surfaces()).includes('desktop'), asks: [] }
+  row = { v: 1, id: found.id ?? id, title: folder, folder, state: isWaiting ? 'waiting' : turnId === null ? 'idle' : 'working', at: now, beat: now, isOpen: (await $.session.surfaces()).includes('desktop'), asks: [], ...(handoffAt > 0 ? { handoffAt } : {}) }
   await rename($)
   await save($)
   // A short tick, since the pace changes with the state: a question must not wait for the look of a chat at rest.
@@ -232,8 +238,9 @@ async function rename($: EngineInterface) {
 }
 
 // Called from the hooks in data.ts: a mod has one hook without a matcher for each event.
-export async function startDeck($: EngineInterface) {
+export async function startDeck($: EngineInterface, handoff = 0) {
   isOn = true
+  handoffAt = handoff
   // In the background: the way to the cloud's mailbox must not hold up the session's start.
   starting = begin($).catch(() => {})
   // The device may come later than the chat; until then one look at the folder is all it costs.

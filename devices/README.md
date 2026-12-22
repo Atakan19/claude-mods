@@ -6,11 +6,16 @@ It needs the [cockpit](../plugins/cockpit) mod, 0.9.0 or later: that tells it wh
 
 ## Stream Deck
 
-A profile **Claude** for the Stream Deck with 5 × 3 keys, for Stream Deck 7.1 or later. When Claude asks something, the profile comes up by itself, whatever profile is open, and once you answered the one before it comes back.
+A profile **Claude** for the Stream Deck with 5 × 3 keys, for Stream Deck 7.1 or later, and three keys for any profile of your own:
+
+- **Claude**: how many chats are at work, in the corner. It blinks when Claude waits for you; a press opens what it asks. When nothing waits, a press shows all chats.
+- **Limits**: how much of the 5 hour and the 7 day limit is used.
+- **Handoff**: `/handoff` for the chosen chat, which saves a note and clears the chat. It wants a second press, and turns bright once the chat is large enough for it.
 
 | What is there | What the keys show |
 | --- | --- |
-| nothing waits | your chats with their state, a key for more when there are over four, the usage, four prompts of your own, Stop |
+| the start page | the Claude key, the chosen chat, the limits, its context, Handoff, four prompts of your own (or the answers Claude suggests), Stop |
+| all chats | every chat with its state, the waiting ones first. A press opens what it waits for, or makes it the chosen one |
 | a permission | whose chat it is, what Claude wants to do, and below it the whole call; Allow, Always allow (where Claude Code offers it), Deny |
 | a question | the question above, its choices below. Hold a choice to read what it means. Of several choices, press all you want, then Done. Several questions come one after the other, with Back |
 | a suggested answer | the answers Claude proposes at the end of a turn |
@@ -22,14 +27,14 @@ A press counts only once the keys stood still for 0.6 seconds, so new keys canno
 powershell -ExecutionPolicy Bypass -File devices\streamdeck\install.ps1
 ```
 
-The script builds the plugin and opens it; the Stream Deck app asks whether to install it, and once more for the profile. There is also a key **Claude status** for your other profiles: it shows whether Claude works or waits, and opens the Claude profile.
+The script builds the plugin and opens it; the Stream Deck app asks whether to install it, and once more for the profile.
 
 Dictate and Send, and the keys that go to the chat above or below, call a hotkey program on the pipe `\\.\pipe\claude-ui`. Without one those keys do nothing.
 
-Your own prompts, the keys' language (`de` or `en`) and whether the profile comes up by itself are in `.claude-deck\config.json` in your home folder:
+Your own prompts, the keys' language (`de` or `en`) and whether the profile comes up by itself when Claude asks (`autoSwitch`, off) are in `.claude-deck\config.json` in your home folder:
 
 ```json
-{ "language": "en", "autoSwitch": true, "prompts": [{ "name": "Tests", "text": "Run the tests and fix what fails." }] }
+{ "language": "en", "autoSwitch": false, "prompts": [{ "name": "Tests", "text": "Run the tests and fix what fails." }] }
 ```
 
 ## Chats in the cloud

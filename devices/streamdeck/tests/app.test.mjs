@@ -117,35 +117,122 @@ test('holding a choice reads it out and chooses nothing', async () => {
   assert.doesNotMatch(s.screen(), /Green tea/)
 })
 
-test("the turn's suggested answers, and Later puts them away", () => {
-  const s = setup()
-  const reply = { id: 'r1', text: 'Merge it?', options: ['Merge', 'Not now'] }
-  s.chats = [chat({ state: 'done', reply })]
-  s.wait(1)
+test('the Claude key blinks when something waits, and a press opens it; answered, it is home again', () => {
+  const s = setup({ config: { autoSwitch: false } })
+  s.chats = [chat({ state: 'waiting', asks: [permission] }), chat({ id: 'b' }), chat({ id: 'c', state: 'done' })]
+  s.wait(600)
+  const lit = s.images.get('k0')
+  s.wait(600)
+  assert.notEqual(s.images.get('k0'), lit)
+  assert.equal(s.shows(0), '2 1 waits')
+  assert.doesNotMatch(s.screen(), /rm -rf/)
+  s.press(0)
+  assert.match(s.screen(), /rm -rf dist/)
+  s.wait(700)
+  s.press(14)
+  assert.deepEqual(s.orders, [['a', { askId: 'p1', value: 'allow' }]])
+  s.chats = [chat()]
+  s.wait(250)
+  assert.equal(s.shows(9), 'Stop')
+})
+
+test("put off for later it stops blinking and stays at its chat; the turn's suggested answers", () => {
+  const s = setup({ config: { autoSwitch: false } })
+  s.chats = [chat({ state: 'waiting', asks: [permission] })]
+  s.wait(700)
+  s.press(0)
+  s.wait(700)
+  s.press(12)
+  assert.equal(s.shows(0), '1')
+  s.wait(700)
+  s.press(0)
+  assert.equal(s.shows(0), 'site waiting')
+  s.wait(700)
+  s.press(0)
+  assert.match(s.screen(), /rm -rf dist/)
+
+  s.chats = [chat({ state: 'done', reply: { id: 'r1', text: 'Merge it?', options: ['Merge', 'Not now'] } })]
+  s.wait(250)
+  assert.equal(s.shows(0), 'Reply?')
+  assert.equal(s.shows(5), 'Merge')
+  s.wait(700)
+  s.press(0)
+  assert.match(s.screen(), /Merge it\?/)
   s.wait(700)
   s.press(5)
   assert.deepEqual(s.orders, [['a', { do: 'prompt', text: 'Merge', replyId: 'r1' }]])
-  s.wait(6_000)
-  s.press(10)
-  // Still at hand on the home screen.
-  assert.match(s.shows(5), /Merge/)
-  assert.equal(s.shows(10), 'Last profile')
 })
 
-test('home: prompts and Stop go to the chosen chat', () => {
+test('home: prompts and Stop go to the chat chosen among all sessions', () => {
   const s = setup()
-  s.chats = [chat(), chat({ id: 'b', title: 'other', isOpen: false })]
+  s.chats = [chat({ usage: { context: 20, tokens: 40_000, fiveHour: 63, sevenDay: 28 } }), chat({ id: 'b', title: 'other', isOpen: false })]
   s.wait(700)
+  assert.deepEqual([0, 1, 2, 3].map(s.shows), ['2', 'site working', '5 h 63% 7 days 28%', 'Context 20%'])
   s.press(5)
+  s.press(0)
+  assert.deepEqual([0, 1, 10].map(s.shows), ['site working', 'other working', 'Back'])
+  s.wait(700)
   s.press(1)
+  assert.equal(s.shows(1), 'other working')
+  s.wait(700)
   s.press(5)
   s.press(9)
   s.press(13)
   assert.deepEqual(s.orders, [['a', { do: 'prompt', text: 'Go on.' }], ['b', { do: 'prompt', text: 'Go on.' }], ['b', { do: 'stop' }]])
   assert.deepEqual(s.clicks, ['toggle'])
+  // The limits stay when the chat that told them is gone.
+  s.chats = []
+  s.wait(250)
+  assert.equal(s.shows(2), '5 h 63% 7 days 28%')
 })
 
-test('from another profile it opens when Claude asks and goes back after the answer', () => {
+test('handoff wants a second press, and only at a chat at rest', () => {
+  const s = setup()
+  s.chats = [chat({ handoffAt: 200_000 })]
+  s.wait(700)
+  s.press(4)
+  assert.equal(s.shows(4), 'Handoff')
+  s.chats = [chat({ handoffAt: 200_000, state: 'done' })]
+  s.wait(250)
+  s.press(4)
+  assert.equal(s.shows(4), 'Handoff: sure?')
+  s.press(4)
+  assert.deepEqual(s.orders, [])
+  s.wait(5_000)
+  assert.equal(s.shows(4), 'Handoff')
+  s.press(4)
+  s.wait(500)
+  s.press(4)
+  assert.deepEqual(s.orders, [['a', { do: 'handoff' }]])
+})
+
+test('the keys for any other profile: a press on Claude opens the ask and goes back after the answer', () => {
+  const s = setup({ profile: false, config: { autoSwitch: false } })
+  for (const name of ['status', 'limits', 'handoff']) s.app.onMessage({ event: 'willAppear', action: `com.atakan19.claude.${name}`, device: 'd', context: name, payload: {} })
+  const reads = name => text(s.images.get(name))
+  s.chats = [chat({ state: 'waiting', asks: [permission], usage: { context: 1, tokens: 1, fiveHour: 5, sevenDay: 6 } })]
+  s.wait(1_000)
+  assert.deepEqual(['status', 'limits', 'handoff'].map(reads), ['1 1 waits', '5 h 5% 7 days 6%', 'Handoff'])
+  assert.deepEqual(s.switches(), [])
+  s.app.onMessage({ event: 'keyDown', context: 'status', device: 'd' })
+  assert.deepEqual(s.switches(), [PROFILE])
+  s.open()
+  s.wait(1_000)
+  assert.match(s.screen(), /rm -rf dist/)
+  s.chats = [chat()]
+  s.wait(250)
+  s.wait(3_000)
+  assert.deepEqual(s.switches(), [PROFILE, 'back'])
+  // Nothing waits: all chats, and it stays.
+  s.close()
+  s.app.onMessage({ event: 'keyDown', context: 'status', device: 'd' })
+  s.open()
+  s.wait(5_000)
+  assert.equal(s.shows(0), 'site working')
+  assert.deepEqual(s.switches(), [PROFILE, 'back', PROFILE])
+})
+
+test('with autoSwitch=true it opens by itself and goes back after the answer', () => {
   const s = setup({ profile: false })
   s.wait(1_000)
   s.chats = [chat({ state: 'waiting', asks: [permission] })]
@@ -166,29 +253,18 @@ test('from another profile it opens when Claude asks and goes back after the ans
   assert.deepEqual(s.switches(), [PROFILE, 'back'])
 })
 
-test('what waited before the plugin started, a profile opened by hand and autoSwitch=false switch nothing', () => {
-  const byHand = setup()
-  byHand.chats = [chat({ state: 'waiting', asks: [permission] })]
-  byHand.wait(250)
-  byHand.chats = [chat()]
-  byHand.wait(250)
-  byHand.wait(5_000)
-  assert.deepEqual(byHand.switches(), [])
-  const off = setup({ profile: false, config: { autoSwitch: false } })
-  off.chats = [chat({ state: 'waiting', asks: [permission] })]
-  off.wait(250)
-  assert.deepEqual(off.switches(), [])
-})
-
 test('more chats than fit go over pages, a cloud chat gets more time, and a stopped cloud app is said', () => {
   const s = setup({ cloud: 'off' })
-  s.chats = ['a', 'b', 'c', 'd', 'e'].map(id => chat({ id, title: `chat ${id}`, isOpen: false }))
+  s.chats = Array.from({ length: 15 }, (_, i) => chat({ id: `c${String(i).padStart(2, '0')}`, title: `chat ${i}`, isOpen: false }))
   s.wait(700)
-  assert.deepEqual([0, 1, 2, 3].map(s.shows), ['chat a working', 'chat b working', 'More 1/3', 'Cloud is off start'])
-  s.press(2)
-  assert.deepEqual([0, 1].map(s.shows), ['chat c working', 'chat d working'])
+  assert.equal(s.shows(3), 'Cloud is off start')
+  s.press(0)
+  assert.deepEqual([0, 11, 12, 13, 14].map(s.shows), ['chat 0 working', 'chat 10 working', 'chat 11 working', 'More 1/2', 'Cloud is off start'])
   s.wait(700)
-  s.press(3)
+  s.press(13)
+  assert.deepEqual([0, 2, 3].map(s.shows), ['chat 12 working', 'chat 14 working', ''])
+  s.wait(700)
+  s.press(14)
   assert.deepEqual(s.clicks, ['cloud'])
   s.chats = [chat({ cloud: true, state: 'waiting', asks: [permission] })]
   s.wait(1)

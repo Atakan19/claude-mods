@@ -55,6 +55,7 @@ export const ICONS = {
   check: 'M34 74 L62 102 L112 44', cross: 'M44 44 L100 100 M100 44 L44 100', stop: 'M48 48 H96 V96 H48 Z',
   up: 'M44 84 L72 56 L100 84', down: 'M44 60 L72 88 L100 60', left: 'M84 44 L56 72 L84 100', right: 'M60 44 L88 72 L60 100',
   mic: 'M72 34 a14 14 0 0 1 14 14 v20 a14 14 0 0 1 -28 0 v-20 a14 14 0 0 1 14 -14 M46 66 a26 26 0 0 0 52 0 M72 92 V108',
+  handoff: 'M46 40 H84 L98 54 V104 H46 Z M60 74 H84 M74 62 L86 74 L74 86',
   send: 'M42 72 H100 M78 48 L102 72 L78 96', home: 'M40 72 L72 44 L104 72 M50 66 V100 H94 V66', window: 'M40 48 H104 V96 H40 Z M40 62 H104',
 }
 
@@ -85,6 +86,20 @@ export function key(label, { icon, bg = C.card, color = C.text, note, isOn = fal
   const first = top + (bottom - top - lines.length * size * 1.18) / 2 + size * 0.92
   body += lines.map((l, i) => line(l, 72, first + i * size * 1.18, size, ink, { anchor: 'middle', weight: 600 })).join('')
   if (note) body += line(wrap(note, 18)[0] ?? '', 72, 132, 18, C.dim, { anchor: 'middle' })
+  return svg(body)
+}
+// Claude's key: a burst of rays, how many chats are at it in the corner, a word below.
+const RAYS = [40, 31, 37, 29, 40, 33, 36, 30, 39, 32, 38, 30]
+export function claude({ count = 0, note = '', isAlert = false } = {}) {
+  const ink = isAlert ? C.bg : C.coral
+  const rays = RAYS.map((r, i) => {
+    const a = (i / RAYS.length) * 2 * Math.PI - 1.4
+    return `M66 62 L${(66 + r * Math.cos(a)).toFixed(1)} ${(62 + r * Math.sin(a)).toFixed(1)}`
+  }).join(' ')
+  let body = `<rect width="${SIZE}" height="${SIZE}" fill="${isAlert ? C.wait : C.card}"/><path d="${rays}" stroke="${ink}" stroke-width="8" stroke-linecap="round"/>`
+  if (count > 0) body += `<circle cx="117" cy="27" r="21" fill="${isAlert ? C.bg : C.work}"/>${line(count, 117, 36, 26, '#fff', { anchor: 'middle', weight: 700 })}`
+  const size = [24, 21, 18].find(s => wrap(note, s).length === 1) ?? 16
+  if (note) body += line(wrap(note, size)[0] ?? '', 72, 130, size, isAlert ? C.bg : C.text, { anchor: 'middle', weight: 600 })
   return svg(body)
 }
 export const blank = () => svg(`<rect width="${SIZE}" height="${SIZE}" fill="${C.bg}"/>`)

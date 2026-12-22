@@ -1,5 +1,5 @@
 // What the 15 keys show and do, from what the chats say and where the person stands. No I/O in here.
-import { blank, C, gauge, key, strip } from './draw.js'
+import { blank, C, claude, gauge, key, strip } from './draw.js'
 
 export const COLUMNS = 5
 export const ROWS = 3
@@ -7,19 +7,20 @@ export const ROWS = 3
 const HINT = /\s*\((recommended|empfohlen)\)\s*$/i
 const choice = (label, look = {}) => key(label.replace(HINT, ''), { ...look, ...(HINT.test(label) ? { dot: C.coral } : {}) })
 const nothing = () => ({ image: blank() })
-const RANK = { waiting: 0, working: 1, failed: 2, done: 3, idle: 4 }
 
-export const freshView = () => ({ dismissed: new Set(), focus: null, target: null, page: 0, picks: [], step: 0, chosen: [], optionPage: 0, chatPage: 0, sent: null })
+export const freshView = () => ({ place: 'home', dismissed: new Set(), focus: null, target: null, page: 0, picks: [], step: 0, chosen: [], optionPage: 0, chatPage: 0, sent: null, confirm: null })
 
-// Everything that waits for the person, the oldest first.
-export function pendingOf(chats, view) {
+// Everything that waits for the person: asks first, then answers Claude suggests, each the oldest first.
+export function everything(chats) {
   const byAge = [...chats].sort((a, b) => a.at - b.at)
   const asks = byAge.flatMap(chat => chat.asks.map(ask => ({ id: ask.id, kind: ask.kind, chat, ask })))
   const inApp = byAge.filter(c => c.state === 'waiting' && c.asks.length === 0).map(chat => ({ id: `app-${chat.id}-${chat.at}`, kind: 'app', chat }))
   const replies = byAge.filter(c => c.reply && c.reply.text && c.state === 'done').map(chat => ({ id: chat.reply.id + chat.id, kind: 'reply', chat, reply: chat.reply }))
-  return [...asks, ...inApp, ...replies].filter(p => !view.dismissed.has(p.id))
+  return [...asks, ...inApp, ...replies]
 }
-export const currentOf = (pending, view) => pending.find(p => p.id === view.focus) ?? pending[0] ?? null
+// Without what was put off for later: that stays at its chat, among all of them.
+export const pendingOf = (chats, view) => everything(chats).filter(p => !view.dismissed.has(p.id))
+export const isAsk = item => item.kind !== 'reply'
 
 // The chat the prompts and Stop go to: the one chosen, else the open one, else the last that moved.
 export function targetOf(chats, view) {
@@ -138,25 +139,41 @@ function app(item, view, w, rest) {
 }
 
 const LOOK = { waiting: C.wait, working: C.work, failed: C.failed, done: C.done, idle: C.line }
-function home(chats, view, w, { prompts, hasWindow, cloud }) {
+const label = (state, w) => ({ waiting: w.waiting, working: w.working, failed: w.failed, done: w.finished, idle: w.idle })[state]
+const tile = (chat, w, look) => key(chat.title, { dot: LOOK[chat.state], note: label(chat.state, w), ...look })
+const cloudKey = w => ({ image: key(w.cloudOff, { dot: C.failed, note: w.start }), action: { do: 'cloud' } })
+
+// These three also stand alone on any other profile.
+export function claudeKey({ chats, view, w, isLit = true }) {
+  const pending = pendingOf(chats, view)
+  const asks = pending.filter(isAsk).length
+  const count = chats.filter(c => c.state === 'working' || c.state === 'waiting').length
+  const note = asks > 0 ? w.asks(asks) : pending.length > 0 ? w.reply : ''
+  return { image: claude({ count, note, isAlert: asks > 0 && isLit }), action: { do: 'open' } }
+}
+export function limitsKey({ limits, w }) {
+  const rows = [{ name: w.fiveHour, percent: limits?.fiveHour }, { name: w.sevenDay, percent: limits?.sevenDay }].filter(r => r.percent !== undefined)
+  return { image: rows.length > 0 ? gauge(rows) : key(w.limits, { note: w.unknown, isDim: true }) }
+}
+// It clears the chat once the note is saved, so it asks back; bright once the chat is large enough for it.
+export function handoffKey({ chats, view, w }) {
+  const chat = targetOf(chats, view)
+  const canRun = chat?.handoffAt > 0 && chat.state !== 'working' && chat.state !== 'waiting'
+  if (canRun && view.confirm?.chat === chat.id) return { image: key(w.sure, { bg: C.coral, note: undefined }), action: { do: 'handoff', chat: chat.id } }
+  const isDue = canRun && (chat.usage?.tokens ?? 0) >= chat.handoffAt
+  return { image: key(w.handoff, { icon: 'handoff', isDim: !canRun, bg: isDue ? C.coral : C.card }), ...(canRun ? { action: { do: 'handoff', chat: chat.id } } : {}) }
+}
+
+function home({ chats, view, w, prompts, hasWindow, cloud, limits, isLit }) {
   const target = targetOf(chats, view)
-  // The tiles keep their places while states change, except that whoever waits comes first.
-  const all = [...chats].sort((a, b) => Number(RANK[a.state] !== 0) - Number(RANK[b.state] !== 0) || Number(b.isOpen) - Number(a.isOpen) || (a.id < b.id ? -1 : 1))
-  // Four keys beside the gauge, one less while the cloud's app is closed; the last turns the page where they are too few.
-  const free = COLUMNS - (cloud === 'off' ? 2 : 1)
-  const per = all.length > free ? free - 1 : free
-  const pages = Math.max(1, Math.ceil(all.length / per))
-  const at = view.chatPage % pages
-  const shown = all.slice(at * per, (at + 1) * per)
-  const label = { waiting: w.waiting, working: w.working, failed: w.failed, done: w.finished, idle: w.idle }
-  const tiles = shown.map(c => ({ image: key(c.title, { dot: LOOK[c.state], note: label[c.state], isOn: c.id === target?.id }), action: { do: 'target', chat: c.id } }))
-  if (pages > 1) tiles[per] = { image: key(w.next, { note: `${at + 1}/${pages}`, isDim: true }), action: { do: 'chats' } }
-  if (tiles.length === 0) tiles.push({ image: key(w.none, { isDim: true, bg: C.bg }) })
-  if (cloud === 'off') tiles[COLUMNS - 2] = { image: key(w.cloudOff, { dot: C.failed, note: w.start }), action: { do: 'cloud' } }
-  const usage = target?.usage
-  const meters = usage ? [{ name: w.context, percent: usage.context }, ...(usage.fiveHour === undefined ? [] : [{ name: w.fiveHour, percent: usage.fiveHour }]), ...(usage.sevenDay === undefined ? [] : [{ name: w.sevenDay, percent: usage.sevenDay }])] : []
-  const first = pad(tiles)
-  first[COLUMNS - 1] = meters.length > 0 ? { image: gauge(meters) } : null
+  const used = target?.usage?.context
+  const first = [
+    claudeKey({ chats, view, w, isLit }),
+    { image: target ? tile(target, w, { isOn: true }) : key(w.none, { isDim: true, bg: C.bg }), action: { do: 'sessions' } },
+    limitsKey({ limits, w }),
+    cloud === 'off' ? cloudKey(w) : used === undefined ? null : { image: gauge([{ name: w.context, percent: used }]) },
+    handoffKey({ chats, view, w }),
+  ]
 
   // What Claude suggests for the chosen chat stands where the person's own prompts are.
   const offered = target?.state === 'done' && target.reply ? target.reply.options.slice(0, 4).map(o => ({ image: key(o, { dot: C.coral }), action: { do: 'prompt', chat: target.id, text: o, replyId: target.reply.id, id: `h${target.reply.id}` } })) : null
@@ -179,17 +196,28 @@ function home(chats, view, w, { prompts, hasWindow, cloud }) {
   return lay([first, second, third], 'home')
 }
 
-const DRAW = { permission, question, reply, app }
-export function draw({ chats, view, w, prompts = [], hasWindow = false, cloud = null }) {
-  const pending = pendingOf(chats, view)
-  const item = currentOf(pending, view)
-  return item ? DRAW[item.kind](item, view, w, pending.length - 1) : home(chats, view, w, { prompts, hasWindow, cloud })
+// Every chat, whoever waits first. A press opens what the chat waits for, or makes it the chosen one.
+function sessions({ chats, view, w, cloud }) {
+  const target = targetOf(chats, view)
+  // The tiles keep their places while states change, except that whoever waits comes first.
+  const all = [...chats].sort((a, b) => Number(a.state !== 'waiting') - Number(b.state !== 'waiting') || Number(b.isOpen) - Number(a.isOpen) || (a.id < b.id ? -1 : 1))
+  const places = Array.from({ length: COLUMNS * ROWS }, (_, i) => i).filter(i => i !== COLUMNS * (ROWS - 1))
+  const last = cloud === 'off' ? places.pop() : null
+  const per = all.length > places.length ? places.length - 1 : places.length
+  const pages = Math.max(1, Math.ceil(all.length / per))
+  const at = view.chatPage % pages
+  const keys = Array(COLUMNS * ROWS).fill(null)
+  all.slice(at * per, (at + 1) * per).forEach((c, i) => (keys[places[i]] = { image: tile(c, w, { isOn: c.id === target?.id }), action: { do: 'target', chat: c.id } }))
+  if (all.length === 0) keys[0] = { image: key(w.none, { isDim: true, bg: C.bg }) }
+  if (pages > 1) keys[places.at(-1)] = { image: key(w.next, { note: `${at + 1}/${pages}`, isDim: true }), action: { do: 'chats' } }
+  if (last !== null) keys[last] = cloudKey(w)
+  keys[COLUMNS * (ROWS - 1)] = { image: key(w.back, { icon: 'left', isDim: true }), action: { do: 'home' } }
+  return lay([keys], `sessions/${at}`)
 }
 
-// One key for any other profile: how Claude is doing, and the way to the Claude profile.
-export function statusKey({ chats, view, w, isLit = true }) {
-  const pending = pendingOf(chats, view).length
-  if (pending > 0) return key('Claude', { bg: isLit ? C.wait : C.card, color: isLit ? '#1b1a18' : C.text, note: undefined, dot: isLit ? '#1b1a18' : C.wait })
-  const state = ['working', 'failed', 'done'].find(s => chats.some(c => c.state === s)) ?? 'idle'
-  return key('Claude', { dot: LOOK[state], note: { working: w.working, failed: w.failed, done: w.finished, idle: w.idle }[state] })
+const DRAW = { permission, question, reply, app }
+export function draw({ chats, view, w, prompts = [], hasWindow = false, cloud = null, limits = null, isLit = true }) {
+  const item = view.place === 'detail' ? everything(chats).find(p => p.id === view.focus) : undefined
+  if (item) return DRAW[item.kind](item, view, w, pendingOf(chats, view).filter(p => p.id !== item.id).length)
+  return view.place === 'sessions' ? sessions({ chats, view, w, cloud }) : home({ chats, view, w, prompts, hasWindow, cloud, limits, isLit })
 }

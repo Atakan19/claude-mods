@@ -59,14 +59,19 @@ async function finish($: EngineInterface, mode: HandoffState['mode']) {
   await $.prompt.fill({ text: RESUME })
 }
 
+// False while one is under way.
+export async function beginHandoff($: EngineInterface, mode: HandoffState['mode'], note = '') {
+  if ((await getHandoff($)).phase !== 'watching') return false
+  await setHandoff($, { phase: 'saving', mode })
+  // The save turn starts once the command has printed and the session is idle.
+  $.clock.after(0, () => void $.prompt.submit({ text: SAVE_PROMPT(note) }).catch(() => setHandoff($, { phase: 'watching' })))
+  return true
+}
+
 export function registerHandoff(on: On) {
   on('command.run', { command: 'handoff' }, async ($, e) => {
-    if ((await getHandoff($)).phase !== 'watching') return { text: t().handoffBusy }
     const a = parseArgs(e.args)
-    await setHandoff($, { phase: 'saving', mode: a.mode })
-    // The save turn starts once the command has printed and the session is idle.
-    $.clock.after(0, () => void $.prompt.submit({ text: SAVE_PROMPT(a.note) }).catch(() => setHandoff($, { phase: 'watching' })))
-    return { text: t().handoffSaving(a.mode) }
+    return { text: (await beginHandoff($, a.mode, a.note)) ? t().handoffSaving(a.mode) : t().handoffBusy }
   })
 }
 

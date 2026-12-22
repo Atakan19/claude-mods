@@ -176,4 +176,11 @@ test('the suggested answers at the end of a turn, Stop, and a text of the device
   await clock.advance(1_000)
   expect(seen.prompts).toEqual(['Merge it'])
   expect(rowOf(files).reply).toBeUndefined()
+
+  // Handoff: the turn that saves the note.
+  files.set(`${DIR}/inbox/me/4.json`, JSON.stringify({ at: 1_005_000, do: 'handoff' }))
+  await clock.advance(1_000)
+  expect(rowOf(files).handoffAt).toBe(200_000)
+  expect(seen.prompts.length).toBe(2)
+  expect(seen.prompts[1]).toContain('Handoff')
 })
