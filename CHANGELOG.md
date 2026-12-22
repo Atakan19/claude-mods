@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **cockpit** 0.6.0: the cards stand at the foot of the cockpit pane. A cloud chat's card opens it with one click. A question a turn ends with is answered from another chat of the computer with the answers Claude suggests. An answer that did not arrive is said.
 - **cockpit** 0.5.0: a chat of the same computer that waits can be allowed, denied or answered from the open chat, on a card on top of the cockpit pane (desktop app). This chat's own permission card moved there from its own tab. A failed turn stays there with its reason and a Continue button. Questions get a card there too, and Haiku says in one sentence what a call would do and what a long turn came to. Off with `cards=false`, `explain=false`.
 - **cockpit** 0.4.0: toasts about your other chats. The app shows a mod's toasts only for the open chat, so a chat that waited in the background said nothing; now the open chat says when another one waits, is done or failed. Off with `otherChats=false`.
 - **tidy** 0.3.0: two changes for fewer questions. `independent`: Claude takes the obvious next step instead of asking, and asks only for real decisions and before anything hard to undo. `merge`: Claude merges its own pull request once everything is green (default `green`; `ask` keeps the old behaviour), and opens and watches it without asking.

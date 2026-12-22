@@ -8,7 +8,7 @@ import { FOLD_MS } from './progress'
 import { askOver } from './ask'
 import { oneLine, sumUp } from './brief'
 import { dropCard, showCard } from './cards'
-import { noteOwnText, startChats } from './chats'
+import { forgetWrap, noteOwnText, offerWrap, startChats } from './chats'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
@@ -139,7 +139,7 @@ export function alert($: EngineInterface, kind: keyof typeof ALERT, sounds: bool
 }
 
 // This chat's own turn is over: the toast says so, after a long turn with Haiku's sentence on what came of it.
-// A failed one stays on top of the pane with its reason, to go on from there.
+// A failed one stays at the foot of the pane with its reason, to go on from there.
 const OWN_CARD = 'own'
 const LONG_TURN_MS = 30_000
 async function sayEnd($: EngineInterface, e: TurnCompleteInput, sounds: boolean, toasts: boolean, otherChats: boolean) {
@@ -397,6 +397,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
+    forgetWrap()
     await dropCard($, OWN_CARD)
     const l = await getLive($)
     turnStart = { ctx: l?.ctxTokens ?? 0, cost: l?.costUsd ?? 0, tools: 0, prompt: e.text.split('\n')[0]!.trim().slice(0, 80) }
@@ -451,6 +452,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
       }
       return next(e)
     }
+    if (otherChats && e.reason === 'answer') void offerWrap($).catch(() => {})
     if (!e.isAborted) void sayEnd($, e, sounds, toasts, otherChats).catch(() => {})
     await apply($, await $.session.usage(), toasts, {
       ...(await countContext($)).parts,

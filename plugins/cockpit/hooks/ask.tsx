@@ -10,7 +10,7 @@ import { t } from './i18n'
 import { C, noticeSvg } from './look'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
 
-// Claude waits for the person: a permission prompt or a question gets a card on top of the cockpit pane that answers it,
+// Claude waits for the person: a permission prompt or a question gets a card at the foot of the cockpit pane that answers it,
 // and another chat of this computer may answer it from a card of its own; where no card shows, a toast says
 // for what. The app's own dialog stays up; whichever is answered first counts.
 

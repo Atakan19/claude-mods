@@ -16,8 +16,10 @@ const de = {
   chatDone: (title: string) => `„${title}“ ist fertig`,
   chatFailed: (title: string) => `„${title}“ ist gescheitert`,
   chatUntitled: 'Ein anderer Chat',
-  // cards on top of the pane
+  // cards at the foot of the pane
   cardWaits: (title: string) => `${title}: Freigabe nötig`,
+  cardOpen: 'Chat öffnen',
+  replyLost: 'Die Antwort kam nicht an. Bitte im Chat selbst antworten.',
   cardAsks: (title: string) => `${title} fragt`,
   cardRetry: 'Weitermachen',
   cardRetryPrompt: 'Mach bitte dort weiter, wo du abgebrochen bist.',
@@ -175,6 +177,8 @@ const en: typeof de = {
   chatFailed: title => `“${title}” failed`,
   chatUntitled: 'Another chat',
   cardWaits: title => `${title}: permission needed`,
+  cardOpen: 'Open chat',
+  replyLost: 'The answer did not arrive. Please answer in that chat.',
   cardAsks: title => `${title} asks`,
   cardRetry: 'Continue',
   cardRetryPrompt: 'Please continue where you left off.',
