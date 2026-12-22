@@ -68,7 +68,8 @@ test('an app that was quit leaves its page behind: nothing is told to nobody, an
   mock.store(on)
   const toasts: string[] = []
   let state = 'WORKING'
-  engine(on, toasts, () => answer({ data: [row('me', 'This', 'WORKING'), { ...row('session_01a', 'Tradebase', state, new Date(now).toISOString()), post_turn_summary: { needs_action: 'Approve or deny Bash' } }] }))
+  let second = 'WORKING'
+  engine(on, toasts, () => answer({ data: [row('me', 'This', 'WORKING'), { ...row('session_01b', 'Shop', second, new Date(now).toISOString()), post_turn_summary: { needs_action: 'Which color?' } }, { ...row('session_01a', 'Tradebase', state, new Date(now).toISOString()), post_turn_summary: { needs_action: 'Approve or deny Bash' } }] }))
   on('session.attach', (_, e) => ({ clientId: e.clientId }))
   on('session.detach', (_, e) => ({ clientId: e.clientId }))
   on('ui.panes', () => ({ value: [{ id: 'cockpit', isPlaced: true }] }) as never)
@@ -84,15 +85,32 @@ test('an app that was quit leaves its page behind: nothing is told to nobody, an
   await clock.advance(10_000)
   // Its card is in view, so no toast says the same.
   expect(toasts).toEqual([])
-  // Told once: the next visit does not repeat it, the card still stands.
+  const mount = () => $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const)
+  const pane = await mount()
+  // The words themselves lead into the chat.
+  expect(await pane.find({ type: 'Link', text: 'Tradebase' })).toBeTruthy()
+  expect(await pane.find({ type: 'Link', text: 'Permission needed: Bash' })).toBeTruthy()
+  // A click on the one card leaves this chat: it goes, and coming back does not bring it again.
   await $.session.detach({ surface: 'desktop', clientId: 'page-2', reason: 'detach' })
   await clock.advance(10_000)
   await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
   await clock.advance(10_000)
-  const pane = await $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const)
-  // The words themselves lead into the chat.
+  expect(await pane.find({ type: 'Link', text: 'Tradebase' })).toBeFalsy()
+  // Of two it is unknown which was clicked: the one still waiting comes back, the answered one does not.
+  state = 'WORKING'
+  await clock.advance(10_000)
+  state = 'BLOCKED'
+  second = 'BLOCKED'
+  await clock.advance(10_000)
   expect(await pane.find({ type: 'Link', text: 'Tradebase' })).toBeTruthy()
-  expect(await pane.find({ type: 'Link', text: 'Permission needed: Bash' })).toBeTruthy()
+  expect(await pane.find({ type: 'Link', text: 'Shop' })).toBeTruthy()
+  await $.session.detach({ surface: 'desktop', clientId: 'page-2', reason: 'detach' })
+  expect(await pane.find({ type: 'Link', text: 'Shop' })).toBeFalsy()
+  second = 'WORKING'
+  await $.session.attach({ surface: 'desktop', clientId: 'page-2' })
+  await clock.advance(10_000)
+  expect(await pane.find({ type: 'Link', text: 'Tradebase' })).toBeTruthy()
+  expect(await pane.find({ type: 'Link', text: 'Shop' })).toBeFalsy()
   state = 'WORKING'
   await clock.advance(10_000)
   expect(await pane.find({ type: 'Link', text: 'Permission needed: Bash' })).toBeFalsy()
