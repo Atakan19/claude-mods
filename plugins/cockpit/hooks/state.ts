@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Activity, AgentRow, Env, Goal, HandoffState, Live, Plan, Running, SessionEvent, Shell, Subchat, ToolPlan, Touch, Turn } from '../types'
+import type { Activity, AgentRow, Ask, Env, Goal, HandoffState, Live, Plan, Running, SessionEvent, Shell, Subchat, ToolPlan, Touch, Turn } from '../types'
 
 export const PANE = 'cockpit'
 // The history, opened as a dialog from the pane.
@@ -43,6 +43,14 @@ export async function getHandoff($: EngineInterface) {
 }
 export async function setHandoff($: EngineInterface, patch: Partial<HandoffState>) {
   await update($, handoff, h => ({ ...h, ...patch }))
+}
+// The permission cards on screen, one pane each.
+const asks = atom({ plugin: 'cockpit', key: 'asks' } as const, [])
+export async function getAsks($: EngineInterface) {
+  return read($, asks)
+}
+export async function setAsks($: EngineInterface, fn: (prev: Ask[]) => Ask[]) {
+  await update($, asks, fn)
 }
 // Whether the repo card's details are folded open.
 const repoOpen = atom({ plugin: 'cockpit', key: 'repoOpen' } as const, false)

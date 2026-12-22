@@ -1,5 +1,6 @@
 import type { Register } from 'claude-code'
 
+import { registerAsk } from './ask'
 import { registerBand } from './band'
 import { registerData } from './data'
 import { handoffTokens, registerHandoff } from './handoff'
@@ -14,6 +15,7 @@ export const register: Register = (on, options) => {
   registerData(on, options.toasts !== false, options.pane !== false, options.sounds !== false, options.language, options.planTool === true, handoffAt)
   // A hint only: past the size the band recommends /handoff, and the person decides when.
   if (handoffAt > 0) registerHandoff(on)
+  registerAsk(on, options.toasts !== false, options.sounds !== false, options.approve !== false)
   if (options.plan !== false) registerPlan(on)
   // Off by default: the tool's description costs tokens on every request.
   if (options.planTool === true) registerPlanTool(on)
