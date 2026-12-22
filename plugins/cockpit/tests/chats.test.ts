@@ -68,7 +68,7 @@ test('an app that was quit leaves its page behind: nothing is told to nobody, an
   mock.store(on)
   const toasts: string[] = []
   let state = 'WORKING'
-  engine(on, toasts, () => answer({ data: [row('me', 'This', 'WORKING'), { ...row('a', 'Tradebase', state, new Date(now).toISOString()), post_turn_summary: { needs_action: 'Approve or deny Bash' } }] }))
+  engine(on, toasts, () => answer({ data: [row('me', 'This', 'WORKING'), { ...row('session_01a', 'Tradebase', state, new Date(now).toISOString()), post_turn_summary: { needs_action: 'Approve or deny Bash' } }] }))
   on('session.attach', (_, e) => ({ clientId: e.clientId }))
   on('session.detach', (_, e) => ({ clientId: e.clientId }))
   on('ui.panes', () => ({ value: [{ id: 'cockpit', isPlaced: true }] }) as never)
@@ -91,6 +91,7 @@ test('an app that was quit leaves its page behind: nothing is told to nobody, an
   expect(toasts.length).toBe(1)
   const pane = await $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const)
   expect(await pane.find({ type: 'Text', text: 'Approve or deny Bash' })).toBeTruthy()
+  expect(await pane.find({ type: 'Link', text: 'Open chat' })).toBeTruthy()
   state = 'WORKING'
   await clock.advance(10_000)
   expect(await pane.find({ type: 'Text', text: 'Approve or deny Bash' })).toBeFalsy()
@@ -115,4 +116,58 @@ test('chats of one computer tell each other through the store, without the list'
   store.set('chat:other', { title: 'shop', state: 'waiting', at: 1_800_000_010_000 })
   await clock.advance(10_000)
   expect(toasts).toEqual(['“shop” is waiting for you'])
+})
+
+test('a turn that ends with a question is answered from another chat of the computer; an unfetched answer is said', { options: { language: 'en', pane: false, sounds: false } }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_800_000_000_000 })
+  const store = new Map<string, unknown>()
+  on('store.keys', () => ({ value: [...store.keys()] }))
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => {
+    store.set(e.key, e.value)
+    return { value: undefined } as never
+  })
+  on('store.delete', (_, e) => {
+    store.delete(e.key)
+    return { value: undefined } as never
+  })
+  const toasts: string[] = []
+  const prompts: string[] = []
+  engine(on, toasts, () => 'no such tool')
+  on('tool.call', () => ({ result: {} }) as never)
+  on('turn.start', (_, e) => ({ text: e.text }) as never)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('prompt.submit', (_, e) => {
+    prompts.push(e.text)
+    return { text: e.text } as never
+  })
+  on('ui.panes', () => ({ value: [{ id: 'cockpit', isPlaced: true }] }) as never)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.session.state({ status: 'busy' })
+  await $.tool.call({ tool: 'WrapUp', recap: 'Done.', ask: 'Merge it?', actions: [{ label: 'Merge it' }, { label: 'Not\u202e now' }, { action: 'verify' }] } as never)
+  await $.turn.complete({ turnId: '1', reason: 'answer', answer: 'Done.', isAborted: false, durationMs: 1_000 } as never)
+  await $.session.state({ status: 'idle' })
+  await clock.advance(1)
+  const mine = store.get('chat:local-me') as { state: string; ask: { id: string; text: string; options: string[] } }
+  // A label that would read otherwise than it is sent is no choice, nor is a button of the app's own.
+  expect(mine).toMatchObject({ state: 'waiting', ask: { text: 'Merge it?', options: ['Merge it'] } })
+  store.set(`answer:${mine.ask.id}`, { value: 'o7', at: 1_800_000_000_000 })
+  await clock.advance(1_000)
+  expect(prompts).toEqual([])
+  store.set(`answer:${mine.ask.id}`, { value: 'o0', at: 1_800_000_000_000 })
+  await clock.advance(1_000)
+  expect(prompts).toEqual(['Merge it'])
+
+  // The other side: a chat that sleeps does not fetch the answer.
+  store.set('chat:other', { title: 'shop', state: 'working', at: 1_800_000_000_000 })
+  await clock.advance(3_000)
+  store.set('chat:other', { title: 'shop', state: 'waiting', at: 1_800_000_000_000, ask: { id: 'q9', kind: 'question', tool: 'WrapUp', text: 'Go on?', options: ['Go on'] } })
+  await clock.advance(3_000)
+  const pane = await $.ui.mount({ plugin: 'cockpit', component: 'Pane', requestId: 'cockpit', surface: 'desktop', props: { title: 'x', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const)
+  await clock.advance(600)
+  await pane.press({ key: 'chat:other/o0' })
+  await clock.advance(6_000)
+  expect(toasts.at(-1)).toBe('The answer did not arrive. Please answer in that chat.')
+  expect(store.has('answer:q9')).toBe(false)
+  await pane.unmount()
 })

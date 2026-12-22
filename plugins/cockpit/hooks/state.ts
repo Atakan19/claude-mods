@@ -52,7 +52,7 @@ export async function getAsks($: EngineInterface) {
 export async function setAsks($: EngineInterface, fn: (prev: Ask[]) => Ask[]) {
   await update($, asks, fn)
 }
-// The cards on top of the pane, the newest first.
+// The cards at the foot of the pane, the newest first.
 const cards = atom({ plugin: 'cockpit', key: 'cards' } as const, [])
 export async function getCards($: EngineInterface) {
   return read($, cards)

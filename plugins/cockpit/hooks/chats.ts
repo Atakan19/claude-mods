@@ -29,6 +29,8 @@ const PAUSE_MS = 5 * 60_000
 const KEY = 'chat:'
 const ANSWER = 'answer:'
 const ANSWER_KEEP_MS = 60_000
+// A chat that runs fetches its answer well within this.
+const FETCH_MS = 6_000
 const KEEP_MS = 24 * 3600_000
 
 const BUCKETS: Record<string, ChatState> = { WORKING: 'working', BLOCKED: 'waiting', REVIEW_READY: 'done', COMPLETED: 'done', FAILED: 'failed' }
@@ -62,6 +64,14 @@ export function readChats(text: string): Chat[] | null {
   })
 }
 
+// Shown and sent must be the same words: one that would be cut or cleaned for the card is no option.
+const isPlainReply = (v: unknown): v is string => typeof v === 'string' && v !== '' && oneLine(v, 120) === v
+const optionsOf = (input: unknown) => {
+  const actions = isRow(input) && Array.isArray(input.actions) ? input.actions : []
+  return actions.filter(isRow).map(a => a.label).filter(isPlainReply)
+}
+const askOf = (input: unknown) => (isRow(input) && typeof input.ask === 'string' ? oneLine(input.ask, 200) : '')
+
 // What is worth a toast between two looks; the first look (`before` null) only tells of a wait just begun.
 export function news(before: ReadonlyMap<string, ChatState> | null, now: readonly Chat[], own: string, time: number): Chat[] {
   return now.filter(c => {
@@ -90,7 +100,7 @@ let page: string | false | null = null
 async function isOpen($: EngineInterface) {
   return page === null ? (await $.session.surfaces()).includes('desktop') : page !== false
 }
-export function registerOpen(on: On) {
+export function registerChats(on: On) {
   on('session.attach', { surface: 'desktop' }, async ($, e, next) => {
     page = e.clientId
     return next(e)
@@ -100,7 +110,13 @@ export function registerOpen(on: On) {
     if (page === null || page === e.clientId) page = false
     return next(e)
   })
+
+  on('tool.call', { tool: 'WrapUp' }, async ($, e, next) => {
+    if (e.agentId === undefined) wrap = { ask: askOf(e), options: optionsOf(e) }
+    return next(e)
+  })
 }
+
 let fails = 0
 let pausedUntil = 0
 
@@ -145,28 +161,50 @@ async function fromStore($: EngineInterface, now: number): Promise<Chat[]> {
   return chats
 }
 
+// The question this chat's turn ends with, for the other chats of the computer to answer.
+let wrap: { ask: string; options: string[] } | null = null
+export function forgetWrap() {
+  wrap = null
+}
+export async function offerWrap($: EngineInterface) {
+  if (wrap && wrap.ask !== '' && wrap.options.length > 0) await offerReply($, wrap.ask, wrap.options)
+}
+
 const cardId = (c: Chat) => `chat:${c.id}`
+const urlOf = (c: Chat) => (/^session_\w+$/.test(c.id) ? `https://claude.ai/code/${c.id}` : undefined)
 // A chat's news as a card where there is something to press or it failed; the toast alone tells the rest.
 export function cardOf(c: Chat, at: number): Card | null {
   const title = c.title || t().chatUntitled
-  const base = { id: cardId(c), at }
+  const url = urlOf(c)
+  const base = { id: cardId(c), at, ...(url ? { url } : {}) }
   if (c.state === 'failed') return { ...base, kind: 'failed', title: t().chatFailed(title), ...(c.text ? { text: c.text } : {}) }
   if (c.state !== 'waiting') return null
   const ask = c.ask
-  // A cloud chat cannot be answered from here; its card stays until it was, where a toast is gone in seconds.
+  // A cloud chat is answered over there: a message from here reaches it as another session's word, which
+  // it rightly takes for no approval.
   if (!ask) return c.text ? { ...base, kind: 'waiting', title: t().chatWaits(title), text: c.text } : null
   if (ask.kind === 'question') return ask.options ? { ...base, kind: 'question', title: t().cardAsks(title), text: ask.text, askId: ask.id, options: ask.options } : null
   // A long call is read where it is asked.
   return ask.text.length <= MAX_CODE ? { ...base, kind: 'waiting', title: t().cardWaits(title), text: ask.explain || ask.tool, code: ask.text, askId: ask.id } : null
 }
 
-// The person pressed a button on a card: the chat that asked fetches the answer from the store.
+// The person pressed a button on a card: the chat that asked fetches the answer from the store. One
+// that was not fetched is said.
 export async function answerCard($: EngineInterface, card: Card, value: string) {
   if (value === 'retry') {
     await $.prompt.submit({ text: t().cardRetryPrompt })
     return
   }
-  if (card.askId) await $.store.set(`${ANSWER}${card.askId}`, { value, at: await $.clock.now() })
+  if (!card.askId) return
+  const key = `${ANSWER}${card.askId}`
+  await $.store.set(key, { value, at: await $.clock.now() })
+  $.clock.after(FETCH_MS, () => {
+    void (async () => {
+      if ((await $.store.get(key)) === undefined) return
+      await $.store.delete(key)
+      $.ui.toast(t().replyLost, { timeoutMs: 10_000 })
+    })().catch(() => {})
+  })
 }
 
 async function tell($: EngineInterface, found: Chat[], sounds: boolean, toasts: boolean) {
@@ -229,6 +267,8 @@ export function startChats($: EngineInterface, sounds: boolean, toasts: boolean)
 // one sentence on its last turn.
 type Row = Omit<Chat, 'id'>
 let mine: Row | null = null
+// The question the last turn ended with, until the next turn.
+let reply: Offer | null = null
 async function write($: EngineInterface, patch: Partial<Row> & Pick<Row, 'state'>) {
   const title = short((await $.session.root()).split(/[\\/]/).filter(Boolean).at(-1) ?? '')
   mine = { title, at: await $.clock.now(), ...patch }
@@ -238,6 +278,9 @@ async function write($: EngineInterface, patch: Partial<Row> & Pick<Row, 'state'
 export async function noteOwnState($: EngineInterface, status: 'busy' | 'waiting' | 'idle') {
   // Idle at the start is not a finished turn.
   if (status === 'idle' && mine === null) return
+  if (status === 'busy') reply = null
+  // A turn that ended with a question still waits for the person.
+  if (status === 'idle' && reply) return
   const state: ChatState = status === 'busy' ? 'working' : status === 'waiting' ? 'waiting' : 'done'
   if (state !== mine?.state) await write($, { state })
 }
@@ -246,6 +289,27 @@ export async function noteOwnText($: EngineInterface, text: string) {
 }
 export async function offerAsk($: EngineInterface, ask: Offer) {
   await write($, { state: 'waiting', ask })
+}
+
+async function offerReply($: EngineInterface, text: string, options: string[]) {
+  const id = `${(await $.clock.now()).toString(36)}-${await $.session.id()}-reply`
+  const offer: Offer = { id, kind: 'question', tool: 'WrapUp', text, options }
+  reply = offer
+  await offerAsk($, offer)
+  const listen = () => {
+    $.clock.after(ANSWER_EVERY, () => {
+      if (reply !== offer) return
+      void takeAnswer($, id)
+        .then(async value => {
+          const picked = value !== null && /^o\d$/.test(value) ? options[Number(value.slice(1))] : undefined
+          if (!picked) return listen()
+          reply = null
+          await $.prompt.submit({ text: picked })
+        })
+        .catch(listen)
+    })
+  }
+  listen()
 }
 
 // What the person pressed on another chat's card, once; null while nothing came.
