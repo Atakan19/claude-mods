@@ -6,6 +6,7 @@ import type { Ui } from './cards'
 import { cardFrame, closeAfterCard, isArmed, MAX_CODE, openForCard } from './cards'
 import { ANSWER_EVERY, noteOwnState, offerAsk, takeAnswer } from './chats'
 import { alert } from './data'
+import { closeDeck, deckQuestions, deckState, explainDeck, isDeckOn, offerDeck, readDeckAnswers } from './deck'
 import { t } from './i18n'
 import { getAsks, getCrew, setAsks, upsertCrew } from './state'
 
@@ -114,6 +115,7 @@ export async function askOver($: EngineInterface, e: { tool: string; agentId?: s
 export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boolean, otherChats = false) {
   on('session.state', async ($, e, next) => {
     if (otherChats) void noteOwnState($, e.status).catch(() => {})
+    deckState($, e.status)
     isWaiting = e.status === 'waiting'
     waits += 1
     const mine = waits
@@ -147,15 +149,23 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
     }
     lastAsk = askLabel(e.tool_name, e.tool_input)
     const questions = e.tool_name === 'AskUserQuestion' ? readQuestions(e.tool_input) : null
-    if (!cards || !(questions || isAnswerable(e.tool_name, e.tool_input, /^[A-Za-z]:/.test($.plugin.root)))) return answer
+    const isCall = isAnswerable(e.tool_name, e.tool_input, /^[A-Za-z]:/.test($.plugin.root))
+    // A device takes several choices to one question too, which a card does not.
+    const onDeck = isDeckOn() ? (e.tool_name === 'AskUserQuestion' ? deckQuestions(e.tool_input) : isCall) : null
+    const onCards = cards && (questions !== null || isCall)
+    if (!onCards && !onDeck) return answer
     // In the terminal the engine's prompt already is where the person looks.
-    const isDesktop = (await $.session.surfaces()).includes('desktop')
-    if (!isDesktop && !otherChats) return answer
+    const isDesktop = onCards && (await $.session.surfaces()).includes('desktop')
+    const isShared = onCards && otherChats
+    if (!isDesktop && !isShared && !onDeck) return answer
 
     count += 1
     const id = `${PREFIX}${count}`
+    const askId = `${(await $.clock.now()).toString(36)}-${await $.session.id().catch(() => 'x')}-${count}`
     const by = agent ? (row?.description ?? 'Agent') : undefined
-    const text = questions ? questions.map(q => q.question).join('\n') : askText(e.tool_input)
+    const deckAsks = Array.isArray(onDeck) ? onDeck : null
+    const text = questions || deckAsks ? (questions ?? deckAsks!).map(q => q.question).join('\n') : askText(e.tool_input)
+    const always = e.permission_suggestions ?? []
     const pressed = new Promise<string | undefined>(resolve => {
       open.set(id, { tool: e.tool_name, by: e.agent_id, input: argsOf(e.tool_input), isPlaced: false, settle: resolve })
     })
@@ -166,41 +176,53 @@ export function registerAsk(on: On, toasts: boolean, sounds: boolean, cards: boo
         const mine = open.get(id)
         if (mine) mine.isPlaced = isPlaced
         if (isPlaced && isWaiting) saidAt = await $.clock.now()
-        if (!isPlaced && !otherChats) return answer
+        if (!isPlaced && !isShared && !onDeck) return answer
       }
       // Another chat's card takes one question; more of them, or a long call, it only names.
       const only = questions?.length === 1 ? questions[0]! : undefined
       const share = async (explain?: string) => {
-        if (!otherChats || !open.has(id)) return
+        if (!isShared || !open.has(id)) return
         const more = questions ? (only ? { options: only.options.map(o => o.label) } : {}) : explain ? { explain } : {}
         await offerAsk($, { id: askId, kind: questions ? 'question' : 'permission', tool: e.tool_name, text, ...more })
       }
-      const askId = `${(await $.clock.now()).toString(36)}-${await $.session.id().catch(() => 'x')}-${count}`
       // Sharing may fail (no store, say); the card here works without it.
       await share().catch(() => {})
-      if (otherChats && only) listen($, id, askId, v => /^o\d$/.test(v) && Number(v.slice(1)) < only.options.length)
-      else if (otherChats && !questions && text.length <= MAX_CODE) listen($, id, askId, v => v === 'allow' || v === 'deny')
-      if (!questions) {
+      if (onDeck) {
+        const offer = { id: askId, tool: e.tool_name, text, ...(by ? { by } : {}) }
+        const take = (value: string) => settle($, id, value)
+        if (deckAsks) await offerDeck($, { ...offer, kind: 'question', questions: deckAsks }, v => readDeckAnswers(v, deckAsks) !== null, v => take(`deck:${v}`))
+        else await offerDeck($, { ...offer, kind: 'permission', ...(always.length > 0 ? { canAlways: true } : {}) }, v => v === 'allow' || v === 'deny' || (v === 'always' && always.length > 0), take)
+      }
+      if (isShared && only) listen($, id, askId, v => /^o\d$/.test(v) && Number(v.slice(1)) < only.options.length)
+      else if (isShared && !questions && text.length <= MAX_CODE) listen($, id, askId, v => v === 'allow' || v === 'deny')
+      if (!questions && !deckAsks) {
         void explainCall($, e.tool_name, text)
           .then(async explain => {
             if (explain === '' || !open.has(id)) return
             await setAsks($, list => list.map(a => (a.id === id ? { ...a, explain } : a)))
             await share(explain)
+            await explainDeck($, askId, explain)
           })
           .catch(() => {})
       }
       const value = await pressed
       if (value === undefined) return answer
+      if (deckAsks && value.startsWith('deck:')) {
+        const given = readDeckAnswers(value.slice(5), deckAsks)!
+        return { ...answer, decision: { behavior: 'allow', updatedInput: { ...argsOf(e.tool_input), answers: Object.fromEntries(deckAsks.map((q, i) => [q.question, given[i]!])) } } }
+      }
       if (questions) {
         const given = only && /^o\d$/.test(value) ? [only.options[Number(value.slice(1))]!.label] : (JSON.parse(value) as string[])
         const raw = argsOf(e.tool_input).questions as { question: string }[]
         return { ...answer, decision: { behavior: 'allow', updatedInput: { ...argsOf(e.tool_input), answers: Object.fromEntries(raw.map((q, i) => [q.question, given[i]!])) } } }
       }
       if (value === 'allow') return { ...answer, decision: { behavior: 'allow' } }
+      if (value === 'always') return { ...answer, decision: { behavior: 'allow', updatedPermissions: always } }
       if (value === 'deny') return { ...answer, decision: { behavior: 'deny', message: 'The person declined this call.' } }
       return answer
     } finally {
       open.delete(id)
+      await closeDeck($, askId).catch(() => {})
       await setAsks($, list => list.filter(a => a.id !== id))
       await closeAfterCard($)
     }

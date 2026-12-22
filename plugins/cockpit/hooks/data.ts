@@ -9,6 +9,7 @@ import { askOver } from './ask'
 import { oneLine, sumUp } from './brief'
 import { dropCard, showCard } from './cards'
 import { forgetWrap, noteOwnText, offerWrap, startChats } from './chats'
+import { deckTurnEnd, deckTurnStart, startDeck } from './deck'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
@@ -208,7 +209,7 @@ export function subchatStates(text: string): Map<string, boolean> {
 }
 
 // The one source every part draws from: usage, turns, running tools and agents.
-export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boolean, language: unknown, planTool = false, handoffAt = 0, otherChats = false) {
+export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boolean, language: unknown, planTool = false, handoffAt = 0, otherChats = false, deck = false) {
   let turnStart = { ctx: 0, cost: 0, tools: 0, prompt: '' }
   let cacheWarned = false
 
@@ -236,6 +237,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
     if (planTool) await startPlanTool($).catch(() => {})
     if (handoffAt > 0) await startHandoff($).catch(() => {})
     if (otherChats) startChats($, sounds, toasts)
+    if (deck) await startDeck($)
     // In the background: a slow repository must not hold up the session's start.
     void refreshEnv($)
 
@@ -398,6 +400,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     forgetWrap()
+    deckTurnStart($, e.turnId)
     await dropCard($, OWN_CARD)
     const l = await getLive($)
     turnStart = { ctx: l?.ctxTokens ?? 0, cost: l?.costUsd ?? 0, tools: 0, prompt: e.text.split('\n')[0]!.trim().slice(0, 80) }
@@ -452,6 +455,7 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
       }
       return next(e)
     }
+    deckTurnEnd($, e)
     if (otherChats && e.reason === 'answer') void offerWrap($).catch(() => {})
     if (!e.isAborted) void sayEnd($, e, sounds, toasts, otherChats).catch(() => {})
     await apply($, await $.session.usage(), toasts, {
