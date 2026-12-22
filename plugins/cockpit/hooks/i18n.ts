@@ -16,7 +16,8 @@ const de = {
   chatDone: (title: string) => `„${title}“ ist fertig`,
   chatFailed: (title: string) => `„${title}“ ist gescheitert`,
   chatUntitled: 'Ein anderer Chat',
-  // cards over the message box
+  // cards beside the chat
+  noticesTitle: 'Hinweise',
   cardWaits: (title: string) => `${title}: Freigabe nötig`,
   cardAsks: (title: string) => `${title} fragt`,
   cardRetry: 'Weitermachen',
@@ -176,6 +177,7 @@ const en: typeof de = {
   chatDone: title => `“${title}” is done`,
   chatFailed: title => `“${title}” failed`,
   chatUntitled: 'Another chat',
+  noticesTitle: 'Notices',
   cardWaits: title => `${title}: permission needed`,
   cardAsks: title => `${title} asks`,
   cardRetry: 'Continue',

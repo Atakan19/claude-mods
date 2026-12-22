@@ -153,9 +153,9 @@ async function tell($: EngineInterface, found: Chat[], sounds: boolean, toasts: 
     const kind = c.state === 'waiting' ? 'decision' : c.state === 'failed' ? 'error' : 'done'
     const say = c.state === 'waiting' ? t().chatWaits : c.state === 'failed' ? t().chatFailed : t().chatDone
     const card = cardOf(c, at)
-    // Several at once: a toast each, one sound.
-    alert($, kind, sounds && i === 0, toasts, say(c.title || t().chatUntitled) + (c.text && !card ? `: ${c.text}` : ''))
-    if (card) await showCard($, card)
+    const isSeen = card !== null && (await showCard($, card).catch(() => false))
+    // Several at once: one sound. A card in view needs no toast beside it.
+    alert($, kind, sounds && i === 0, toasts && !isSeen, say(c.title || t().chatUntitled) + (c.text && !card ? `: ${c.text}` : ''))
   }
 }
 

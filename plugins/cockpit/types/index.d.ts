@@ -111,7 +111,7 @@ export type Question = { question: string; options: { label: string; description
 // with, and which agent asks; `explain` is Haiku's sentence. A question has its choices, `answers` the ones taken.
 export type Ask = { id: string; tool: string; text: string; by?: string; explain?: string; questions?: Question[]; answers?: string[] }
 
-// A card over the message box. `askId` names the ask of another chat its buttons answer.
+// A card beside the chat. `askId` names the ask of another chat its buttons answer.
 export type Card = { id: string; kind: 'failed' | 'waiting' | 'question'; title: string; at: number; text?: string; code?: string; askId?: string; options?: string[]; canRetry?: boolean }
 
 declare module 'claude-code' {
