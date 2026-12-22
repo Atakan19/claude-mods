@@ -11,7 +11,7 @@
     {
       "name": "tidy",
       "source": "./plugins/tidy",
-      "description": "House rules for every session: remove finished worktrees, archive finished chats"
+      "description": "House rules for every session: finished worktrees and chats, pull requests, use of your computer"
     }
   ]
 }

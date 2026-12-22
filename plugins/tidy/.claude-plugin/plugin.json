@@ -1,10 +1,12 @@
 {
   "name": "tidy",
-  "version": "0.1.0",
-  "description": "House rules for every session: remove finished worktrees, archive finished chats",
+  "version": "0.2.0",
+  "description": "House rules for every session: finished worktrees and chats, pull requests, use of your computer",
   "author": { "name": "Atakan19" },
   "userConfig": {
     "worktrees": { "type": "boolean", "title": "Worktrees", "description": "Claude removes the worktrees a session made once their work has landed", "default": true },
-    "archive": { "type": "string", "title": "Archive finished chats", "description": "ask: Claude offers to archive a finished chat; auto: it archives without asking; off: no rule", "options": ["ask", "auto", "off"], "default": "ask" }
+    "archive": { "type": "string", "title": "Archive finished chats", "description": "ask: Claude offers to archive a finished chat; auto: it archives without asking; off: no rule", "options": ["ask", "auto", "off"], "default": "ask" },
+    "pullRequests": { "type": "boolean", "title": "Pull requests", "description": "Claude watches a pull request it opened and fixes failing checks, conflicts and review comments", "default": true },
+    "computer": { "type": "boolean", "title": "Your computer", "description": "Cloud sessions ask to use your computer when a task needs something only it has", "default": true }
   }
 }

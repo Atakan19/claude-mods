@@ -77,7 +77,7 @@ The full option table is in the [cockpit README](plugins/cockpit#take-only-what-
 
 ## Also here: tidy
 
-A small mod without any UI. It tells Claude in every session to remove its finished worktrees and to archive finished chats. See the [tidy README](plugins/tidy).
+A small mod without any UI. It gives Claude the same house rules in every session, on your computers and in the cloud: clean up finished worktrees and chats, look after its pull requests, use your computer when a task needs it. See the [tidy README](plugins/tidy).
 
 ```bash
 claude plugin install tidy --marketplace Atakan19/claude-mods
