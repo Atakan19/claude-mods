@@ -16,7 +16,7 @@ const DONE = `A chat is finished when its work has landed or its question is ans
 - Chats this session started itself: archive each one once it is finished and you have used its result.`
 
 const SELF: Record<Exclude<Archive, 'off'>, string> = {
-  ask: `- This chat: when it is finished, end by offering once to archive it, with the app's archive button if there is one. If the person says no, do not ask again.`,
+  ask: `- This chat: when it is finished, end by offering once to archive it, with the app's archive button if there is one. If the person says no, do not ask again. If another chat started this one, do not offer it: that chat archives it.`,
   auto: `- This chat: when it is finished, archive it without asking. First write your full closing message, then make the archive call the very last thing you do. A question you only answered is not finished until the person signs off.`,
 }
 
@@ -47,6 +47,7 @@ const COMPUTER = `## The person's computer
 In a cloud session every request for a folder on the person's computer stops them with a dialog, and each new session has to ask again. So request one only when the person asked for something on their computer, or when the result they asked for cannot be reached without it: local files, running services, logins, hardware.
 - Finish everything the container can do first. A check, a test run or a look at local files that would only be nice to have is no reason: leave it out and name it in one line.
 - When it is needed, do not stop at "I cannot reach that" and do not hand over commands to paste: call list_computer_folders if you have it, then request the folder that fits, once. The dialog is the question, so do not ask in chat first.
+- A chat that runs other chats does not connect to the computer itself: from then on their messages to it can each need the person's approval. Give that part to one separate chat.
 - A session holds one folder at a time, stays with that computer, and is limited to trusted devices from then on.
 - The checkout there is the person's own, perhaps with unsaved work or live services. Read what you need, and change only what the task asks for.
 - If the computer is offline or the person declines, say what is blocked and carry on with the rest.`
