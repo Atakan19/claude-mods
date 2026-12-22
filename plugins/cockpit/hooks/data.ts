@@ -390,6 +390,8 @@ export function registerData(on: On, toasts: boolean, pane: boolean, sounds: boo
   })
 
   on('tool.call', async ($, e, next) => {
+    // A call a mod makes is none of Claude's work: not counted.
+    if (next.origin.plugin !== 'engine') return next(e)
     const agentId = e.agentId
     const isCrew = agentId !== undefined && (await getCrew($)).some(a => a.id === agentId)
     if (agentId === undefined) {
