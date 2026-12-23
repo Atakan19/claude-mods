@@ -15,6 +15,7 @@
 - 💬 **Your other chats** (desktop app): the open chat plays the sound for your cloud chats in the background too
 - 🔁 **Handoff, when you choose**: past 200k context the band recommends `/handoff`. Nothing happens on its own; when it suits, `/handoff` saves a note (where you stopped, next step, facts), clears the context and leaves the pick-up prompt in the box. `/handoff <note>` says where you stand, `/handoff compact` summarises instead of clearing
 - 🗂️ **Plans in stages** (optional): Claude reports bigger jobs like a release as their own bars, Build → Deploy → Verify
+- 🎹 **Stream Deck** (optional): with the [plugin for it](../../devices), permissions, questions and suggested answers are answered on its keys
 - 🧩 **Every part switchable** on its own, so you keep only what you want
 
 ## Install
@@ -65,6 +66,7 @@ claude plugin install cockpit --marketplace Atakan19/claude-mods --config sounds
 | `spinner` | on | the tool count in the working line |
 | `sounds` | on | the sound when Claude is done or a turn failed |
 | `otherChats` | on | the sound for your other cloud chats, in the open one (desktop app) |
+| `deck` | on | the connection to a Stream Deck; does nothing until [its plugin](../../devices) is set up |
 | `handoffAtK` | `200` | context size in thousands of tokens from which the band recommends `/handoff`; `0` turns the hint and the command off |
 
 </details>
@@ -124,6 +126,7 @@ Fork it, or copy the folder. Each part lives in a file of its own under `hooks/`
 | `pane.tsx` | the pane and its tabs |
 | `plan.ts`, `reply.tsx`, `spinner.ts` | the task list reader, the reply line, the working line |
 | `chats.ts` | when your other cloud chats are done |
+| `deck.ts`, `deck-ask.ts`, `deck-link.ts`, `p256.ts` | the Stream Deck: what it is told, the asks it may answer, the way there from the cloud, the check of its signature |
 | `look.ts`, `clawd.ts` | colors and drawings: rings, tree, Clawd's outfits |
 | `data.ts`, `state.ts` | what is read from Claude Code and kept for the session |
 | `sound.ts`, `sounds/` | the sounds and when they play |
@@ -148,14 +151,14 @@ claude --plugin-dir .
 
 ## Privacy
 
-Reads no files. One kind of request leaves it, through the session's own connection to Claude: while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to hear when your other chats are done (off with `otherChats=false` or `sounds=false`; it reads each chat's status and what it waits for, keeps the status in memory only). It adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
+Reads no files of yours. Two kinds of request leave it, both through the session's own connection to Claude. The first: while a cloud chat is open in the desktop app, it asks claude.ai for your own session list every 10 seconds to hear when your other chats are done (off with `otherChats=false` or `sounds=false`; it reads each chat's status and what it waits for, keeps the status in memory only). The second is for a [Stream Deck](../../devices): a cloud chat looks every five minutes whether you own an artifact named Claude Deck. Only if you do and its app was set up, the chat puts its title, state, usage figures and the call or question that waits into that private artifact's database and reads your answers there. On your computer the same goes into the folder `.claude-deck`, once the Stream Deck plugin made it. Off with `deck=false`. The mod adds for Claude only a one-line reminder after a tool result while a task step hangs, with `planTool` on its progress tool, and, when you run `/handoff`, the prompt that asks for the note.
 
 <details>
 <summary>Exactly what it reads</summary>
 
 The usage figures Claude Code provides, the subagents' names and models, the names of the tools called, the session's folder and repository, the first line of each prompt you send (for the history, kept in the session only), and a few arguments: the description of a command sent to the background (never the command itself), the task list's step titles, the title of a chat the desktop app starts, the path of a file a tool read or edited and how many lines its arguments held (never the content itself), and the text of a goal set with `/goal` or proposed by Claude.
 
-In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player.
+In a git repository it runs `git branch`, `git rev-parse`, `git rev-list --count`, `git status --porcelain`, `git diff --shortstat`, `git diff --numstat`, `git diff --no-index --numstat` for new files and `git log -3 --shortstat` in the background after each turn, reading the branch, the commit counts, the last three commit titles and which files changed by how many lines. On Windows a sound is played through PowerShell's sound player. While an ask can be answered on a Stream Deck, a child process that does nothing (`sleep`, on Windows `waitfor`) keeps the wait open; it ends with the answer.
 
 </details>
 

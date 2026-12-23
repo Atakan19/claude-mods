@@ -6,6 +6,8 @@ import { retitlePane, startPane } from './pane'
 import { clearDonePlan, LIST_TOOLS, nudgeIfStuck, startPlanTool } from './plan'
 import { FOLD_MS } from './progress'
 import { dropOldNotes, startChats } from './chats'
+import { deckTurnEnd, deckTurnStart, startDeck } from './deck'
+import { askDeck, deckAskOver } from './deck-ask'
 import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
@@ -176,7 +178,7 @@ export function subchatStates(text: string): Map<string, boolean> {
 }
 
 // The one source every part draws from: usage, turns, running tools and agents.
-export function registerData(on: On, pane: boolean, sounds: boolean, language: unknown, planTool = false, handoffAt = 0, otherChats = false) {
+export function registerData(on: On, pane: boolean, sounds: boolean, language: unknown, planTool = false, handoffAt = 0, otherChats = false, deck = false) {
   let turnStart = { ctx: 0, cost: 0, tools: 0, prompt: '' }
 
   on('session.start', async ($, e, next) => {
@@ -192,6 +194,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
     if (planTool) await startPlanTool($).catch(() => {})
     if (handoffAt > 0) await startHandoff($).catch(() => {})
     if (otherChats && sounds) startChats($)
+    if (deck) await startDeck($, handoffAt)
     void dropOldNotes($).catch(() => {})
     // In the background: a slow repository must not hold up the session's start.
     void refreshEnv($)
@@ -354,6 +357,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
+    deckTurnStart($, e.turnId)
     const l = await getLive($)
     turnStart = { ctx: l?.ctxTokens ?? 0, cost: l?.costUsd ?? 0, tools: 0, prompt: e.text.split('\n')[0]!.trim().slice(0, 80) }
     await setRunning($, { tools: 0 })
@@ -377,6 +381,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
       await upsertCrew($, { id: agentId, state: 'running', tool: e.tool, tools: before + 1 })
     }
     const r = await next(e)
+    deckAskOver(e)
     // Past a permission dialog the tool ran: the strip is no longer waiting. Caught here, so
     // the .catch below never runs the tool a second time.
     try {
@@ -398,8 +403,9 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
   on('classic.PermissionRequest', async ($, e, next) => {
     const row = e.agent_id ? (await getCrew($)).find(a => a.id === e.agent_id) : undefined
     if (row) await upsertCrew($, { id: row.id, state: 'waiting', tool: 'Needs approval' })
-    const answer = await next(e)
-    // Answered beneath by a settings hook or a rule: nothing is in front of the person.
+    let answer = await next(e)
+    if (deck && !answer.decision) answer = await askDeck($, e, answer, row?.description)
+    // Answered beneath by a settings hook or a rule, or from the Stream Deck: nothing is in front of the person.
     if (row && answer.decision) await upsertCrew($, { id: row.id, state: 'running', tool: e.tool_name })
     return answer
   }).catch(($, e, next) => next(e))
@@ -416,6 +422,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
       }
       return next(e)
     }
+    deckTurnEnd($, e)
     if (sounds && !e.isAborted) play($, e.reason === 'answer' ? 'done' : 'error')
     await apply($, await $.session.usage(), {
       ...(await countContext($)).parts,

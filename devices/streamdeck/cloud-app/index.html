@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Claude Deck</title>
+<meta name="claude:search" content="Bridge between Claude Code chats in the cloud and a Stream Deck on this computer. Installed as a desktop app it sits in the system tray, lists the chats it carries over and shows whether the connection stands.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar"]}</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d97757,#8f452b);--card:light-dark(#fff,#211d1a);--ink:light-dark(#1d1916,#f6f1ea);--dim:light-dark(#625a52,#b5aba0);--waiting:#e0a030;--working:#5b8def;--done:#4fa873;--failed:#d2493c;--idle:#8a8379}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{background:var(--card);border-radius:20px;padding:28px;width:100%;max-width:520px}
+h1{margin:0 0 6px;font-size:32px;line-height:1.05}
+p{margin:0;color:var(--dim)}
+ul{list-style:none;margin:20px 0 0;padding:0}
+li{display:grid;grid-template-columns:14px 1fr auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+li i{width:12px;height:12px;border-radius:50%}
+li b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li span{color:var(--dim)}
+button{margin-top:20px;min-height:48px;width:100%;border:0;border-radius:12px;background:var(--ink);color:var(--card);font:600 17px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--bg);outline-offset:3px}
+button[hidden]{display:none}
+</style></head><body>
+<main>
+<h1>Claude Deck</h1>
+<p id="lead" role="status">Verbinde …</p>
+<ul id="chats"></ul>
+<button id="go" hidden></button>
+</main>
+<script type="module">
+import { createBridge } from './bridge.js'
+
+const $ = id => document.getElementById(id)
+const say = text => ($('lead').textContent = text)
+function offer(label, press) {
+  $('go').hidden = !label
+  $('go').textContent = label ?? ''
+  $('go').onclick = press ?? null
+}
+const [desktop, db] = await Promise.all([claude.use('desktop'), claude.use('db')])
+
+function icon() {
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 })
+  const g = c.getContext('2d')
+  g.fillStyle = '#1b1a18'; g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill()
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
+    g.fillStyle = x === 2 && y === 2 ? '#d97757' : '#8a8379'
+    g.beginPath(); g.roundRect(46 + x * 58, 46 + y * 58, 48, 48, 12); g.fill()
+  }
+  return c.toDataURL('image/png')
+}
+
+const STATES = { waiting: 'wartet auf dich', working: 'arbeitet', done: 'fertig', failed: 'Fehler', idle: 'bereit' }
+const ORDER = Object.keys(STATES)
+let problem = ''
+function show({ chats, error }) {
+  if (error) problem = error
+  else if (chats) problem = ''
+  if (problem) say(`Es hakt gerade: ${problem}`)
+  if (!chats) return
+  if (!problem) say(chats.length > 0 ? 'Diese Cloud-Chats sind auf dem Stream Deck. Du kannst das Fenster minimieren.' : 'Verbunden. Sobald ein Cloud-Chat arbeitet, steht er hier und auf dem Stream Deck.')
+  $('chats').replaceChildren(...[...chats].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state)).map(chat => {
+    const [row, dot, title, state] = ['li', 'i', 'b', 'span'].map(tag => document.createElement(tag))
+    dot.style.background = `var(--${ORDER.includes(chat.state) ? chat.state : 'idle'})`
+    title.textContent = String(chat.title ?? '')
+    state.textContent = STATES[chat.state] ?? ''
+    row.append(dot, title, state)
+    return row
+  }))
+}
+
+// A hidden window's own timers slow down to one a minute; a worker's do not.
+function every(ms, job) {
+  const worker = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' })))
+  worker.onmessage = job
+}
+
+async function run() {
+  offer()
+  try {
+    const state = await desktop.permissions.request(['full-access', 'menu-bar'])
+    if (state['full-access'] !== 'granted') {
+      say('Ohne Zugriff auf den Ordner .claude-deck kann die App das Stream Deck nicht erreichen.')
+      return offer('Berechtigungen öffnen', () => desktop.permissions.manage().then(run, e => say(e.message)))
+    }
+    const bridge = await createBridge({ db, fs: desktop.fs, onChange: show })
+    every(300, () => bridge.tick())
+    await desktop.tray.set({ icon: icon(), iconIsTemplate: false, toolTip: 'Verbindet Cloud-Chats mit dem Stream Deck', click: () => desktop.window.show().catch(() => {}) }).catch(() => {})
+  } catch (error) {
+    say(`Es hat nicht geklappt: ${error.message}`)
+    offer('Noch einmal', run)
+  }
+}
+
+if (!desktop?.fs) {
+  const state = await desktop?.install?.state()
+  const after = next => {
+    if (next === 'opened' || next === 'cancelled') return
+    if (next === 'installed') offer('App öffnen', () => desktop.install.open().then(after, e => say(e.message)))
+    else if (next === 'available') offer('Als App installieren', () => desktop.install.request().then(after, e => say(e.message)))
+    else offer()
+  }
+  after(state)
+  say($('go').hidden ? 'Öffne diese Seite in der Claude-App auf deinem PC und installiere sie dort als App.' : 'Bringt deine Cloud-Chats auf das Stream Deck. Läuft als App im Hintergrund.')
+} else if (!db) say('Die Datenbank ist nicht erreichbar. Bist du in der Claude-App angemeldet?')
+else {
+  desktop.app.dock.setIcon(icon()).catch(() => {})
+  // Not known yet for a while after the computer starts: until Claude has signed in.
+  const access = async () => {
+    for (let i = 0; i < 120; i += 1) {
+      const state = await desktop.permissions.state('full-access').catch(() => 'unavailable')
+      if (state !== 'unavailable') return state
+      await new Promise(resolve => setTimeout(resolve, 1000))
+    }
+  }
+  if ((await access()) === 'granted') run()
+  else {
+    say('Die App braucht einmal deine Erlaubnis. Sie liest und schreibt nur im Ordner .claude-deck.')
+    offer('Verbinden', run)
+  }
+}
+</script>
+</body></html>
