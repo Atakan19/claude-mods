@@ -9,6 +9,7 @@ import { registerPane } from './pane'
 import { registerPlan, registerPlanTool } from './plan'
 import { registerReply } from './reply'
 import { registerSpinner } from './spinner'
+import { registerSuggest } from './suggest'
 
 // Wiring only: each part lives in its own file and can be switched off in /config.
 export const register: Register = (on, options) => {
@@ -17,6 +18,7 @@ export const register: Register = (on, options) => {
   if (otherChats) registerChats(on)
   registerData(on, options.pane !== false, options.sounds !== false, options.language, options.planTool === true, handoffAt, otherChats, options.deck !== false)
   if (options.deck !== false) registerDeck(on)
+  registerSuggest(on, options.suggest !== false)
   // A hint only: past the size the band recommends /handoff, and the person decides when.
   if (handoffAt > 0) registerHandoff(on)
   if (options.plan !== false) registerPlan(on)

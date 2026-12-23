@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.
 
 ### Added
+- **cockpit** 0.10.0: a suggestion for your next message after every turn, dim in the empty prompt box; Tab takes it. The app's own guess stays where it has one; otherwise it is the first answer Claude suggests, else a guess of Haiku's. One that came while no app was open is there when you come back. Off with `suggest=false`.
 - **devices**: a plugin for the Stream Deck with a Claude profile of 5 × 3 keys. A Claude key shows how many chats are at work and blinks when one waits; a press opens it. It answers permissions, questions (several at once, several choices too) and suggested answers; limits, handoff, Stop and prompts of your own as well. Chats in the cloud come along through **Claude Deck**, a small app of your own. Windows only. See [devices](devices).
 - **cockpit** 0.9.0: tells a Stream Deck on your computer what Claude waits for and takes its answers, for chats on the computer and in the cloud. Does nothing until the Stream Deck plugin is set up. Off with `deck=false`.
 - **cockpit** 0.6.0: the cards stand at the foot of the cockpit pane. A cloud chat's card opens it with one click. A question a turn ends with is answered from another chat of the computer with the answers Claude suggests. An answer that did not arrive is said.

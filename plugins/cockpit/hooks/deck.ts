@@ -274,6 +274,23 @@ export function deckTurnEnd($: EngineInterface, e: { reason: string; isAborted: 
   }
 }
 
+// Claude's question at the end of a turn and the answers it suggests.
+export function wrapOf(e: object) {
+  const input: Record<string, unknown> = { ...e }
+  if (!Array.isArray(input.actions) || !isText(input.ask)) return null
+  const options = input.actions.filter(isRecord).map(a => a.label).filter(isText)
+  return options.length > 0 ? { text: input.ask, options } : null
+}
+// A guess at the next prompt is one more answer to press.
+export async function deckSuggest($: EngineInterface, text: string) {
+  if (!isText(text) || text === suggestion || !row || row.state === 'working') return
+  suggestion = text
+  const now = row.reply
+  if (now?.options.includes(text)) return
+  count += 1
+  await change($, { reply: { id: now?.id ?? `r${count}-${row.at}`, text: now?.text ?? '', options: [...(now?.options ?? []), text].slice(0, 8) } })
+}
+
 export function registerDeck(on: On) {
   on('tool.call', { tool: /^mcp__claude-artifacts__db_/ }, ($, e, next) =>
     next.origin.plugin === 'engine' && isDeckWrite(e.tool, { ...e })
@@ -310,23 +327,7 @@ export function registerDeck(on: On) {
 
   // The cloud's tool and the desktop app's.
   on('tool.call', { tool: /^(WrapUp|mcp__ccd_turn__wrap_up)$/ }, async ($, e, next) => {
-    const input: Record<string, unknown> = { ...e }
-    if (e.agentId === undefined && Array.isArray(input.actions)) {
-      const options = input.actions.filter(isRecord).map(a => a.label).filter(isText)
-      if (isText(input.ask) && options.length > 0) wrap = { text: input.ask, options }
-    }
-    return next(e)
-  })
-  // The app's own guess at the next prompt is one more answer to press.
-  on('prompt.suggest', async ($, e, next) => {
-    if (isText(e.text) && e.text !== suggestion && row && row.state !== 'working') {
-      suggestion = e.text
-      const now = row.reply
-      if (!now?.options.includes(e.text)) {
-        count += 1
-        void change($, { reply: { id: now?.id ?? `r${count}-${row.at}`, text: now?.text ?? '', options: [...(now?.options ?? []), e.text].slice(0, 8) } })
-      }
-    }
+    if (e.agentId === undefined) wrap = wrapOf(e) ?? wrap
     return next(e)
   })
 }
