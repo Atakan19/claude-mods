@@ -6,7 +6,7 @@ import { test } from 'node:test'
 
 import { createApp, PROFILE } from '../com.atakan19.claude.sdPlugin/lib/app.js'
 import { prepare, readChats, readConfig, send } from '../com.atakan19.claude.sdPlugin/lib/chats.js'
-import { key, strip } from '../com.atakan19.claude.sdPlugin/lib/draw.js'
+import { key, strip, wrap } from '../com.atakan19.claude.sdPlugin/lib/draw.js'
 
 const chat = (o = {}) => ({ v: 1, id: 'a', title: 'site', folder: 'site', state: 'working', at: 1, beat: 1, isOpen: true, asks: [], ...o })
 const permission = { id: 'p1', kind: 'permission', tool: 'Bash', text: 'rm -rf dist' }
@@ -216,7 +216,7 @@ test('handoff wants a second press, and only at a chat at rest', () => {
   s.chats = [chat({ handoffAt: 200_000, state: 'done' })]
   s.wait(250)
   s.press(4)
-  assert.equal(s.shows(4), 'Handoff: sure?')
+  assert.equal(s.shows(4), 'Sure? Clears the chat')
   s.press(4)
   assert.deepEqual(s.orders, [])
   s.wait(5_000)
@@ -329,4 +329,14 @@ test('the folder: living chats are read, silent and broken ones are not, an orde
   fs.writeFileSync(path.join(dir, 'config.json'), '{"autoSwitch":false,"prompts":[{"name":"X","text":"Y"},{"name":"leer","text":""}]}')
   assert.deepEqual(readConfig('de', dir), { language: 'de', autoSwitch: false, prompts: [{ name: 'X', text: 'Y' }] })
   fs.rmSync(dir, { recursive: true })
+})
+
+test('words on the keys stay large, and a long one is cut between syllables', () => {
+  const sizes = image => [...image.matchAll(/font-size="(\d+)"/g)].map(m => Number(m[1]))
+  const question = 'Letzter Test: Bitte am Stream Deck antworten. Ist auf den Tasten alles gut lesbar?'
+  for (const image of strip(question, 5).keys) assert.ok(sizes(image).every(s => s >= 30))
+  assert.deepEqual(wrap('antworten', 36), ['antwor-', 'ten'])
+  // A command shows only what is in it.
+  assert.equal(wrap('claude/gracious-edison-vb1hfl', 30, 132, true).join(''), 'claude/gracious-edison-vb1hfl')
+  for (const label of ['Claude-Profil für Stream Deck und MX Master', 'Tradebase: PC-Schritte abschließen']) assert.ok(sizes(key(label, { isTitle: true, note: 'arbeitet', dot: '#fff' })).every(s => s >= 22))
 })

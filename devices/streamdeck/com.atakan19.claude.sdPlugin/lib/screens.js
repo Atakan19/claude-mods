@@ -30,11 +30,17 @@ export function targetOf(chats, view) {
 
 const lay = (rows, screen) => ({ screen, keys: rows.flat().map(k => k ?? nothing()) })
 const pad = keys => Array.from({ length: COLUMNS }, (_, i) => keys[i] ?? null)
-// Whose words these are, on a key of its own, and the words on the four beside it.
+// Whose words these are, on a key of its own.
+const whose = chat => ({ image: key(chat.title, { dot: C.wait, bg: C.bg, isTitle: true }) })
+// The words over a whole row, or beside that key where the last row has no room for it.
+const spoken = (text, look) => {
+  const words = strip(text, COLUMNS, look)
+  return row(words.keys, words.pages > 1 ? { do: 'page' } : undefined)
+}
 const said = (chat, text, look, turn) => {
   const words = strip(text, COLUMNS - 1, look)
   const action = turn || words.pages > 1 ? { do: 'page' } : undefined
-  return { pages: words.pages, keys: [{ image: key(chat.title, { dot: C.wait, bg: C.bg }), action }, ...row(words.keys, action)] }
+  return { pages: words.pages, keys: [{ ...whose(chat), action }, ...row(words.keys, action)] }
 }
 const row = (images, action) => images.map(image => ({ image, action }))
 
@@ -57,7 +63,7 @@ function permission(item, view, w, rest) {
         status(view, item, w, send('deny'), w.deny, { icon: 'cross', bg: C.deny }),
         ask.canAlways ? { image: key(w.always, {}), action: send('always') } : null,
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
-        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
+        { image: key(w.open, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
         status(view, item, w, send('allow'), w.allow, { icon: 'check', bg: C.allow }),
       ],
     ],
@@ -83,7 +89,7 @@ function question(item, view, w, rest) {
   const count = ask.questions.length > 1 ? `${step + 1}/${ask.questions.length} ` : ''
   const held = view.held !== undefined ? q.options[view.held] : undefined
   const text = held ? `${held.label}: ${held.description ?? ''}` : `${count}${q.question}${q.isMulti ? ` (${w.several})` : ''}`
-  const top = said(chat, text, { page: view.page, ...(held ? { bg: C.card } : {}) })
+  const top = spoken(text, { page: view.page, ...(held ? { bg: C.card } : {}) })
   const isSent = view.sent?.id === item.id && !view.sent.isLost
   const make = (o, i) => ({
     image: choice(o.label, { isOn: view.chosen.includes(o.label), bg: isSent ? C.bg : C.card }),
@@ -91,13 +97,13 @@ function question(item, view, w, rest) {
   })
   return lay(
     [
-      top.keys,
+      top,
       optionKeys(q.options, view, w, make),
       [
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
         step > 0 ? { image: key(w.back, { icon: 'left' }), action: { do: 'back' } } : null,
-        null,
-        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
+        whose(chat),
+        { image: key(w.open, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
         q.isMulti || view.sent?.id === item.id ? status(view, item, w, view.chosen.length > 0 ? { do: 'picked', id: item.id, chat: chat.id, count: ask.questions.length } : undefined, w.done, { icon: 'check', bg: view.chosen.length > 0 || !q.isMulti ? C.allow : C.card }) : null,
       ],
     ],
@@ -107,18 +113,18 @@ function question(item, view, w, rest) {
 
 function reply(item, view, w, rest) {
   const { chat, reply } = item
-  const top = said(chat, reply.text, { page: view.page })
+  const top = spoken(reply.text, { page: view.page })
   const isSent = view.sent?.id === item.id && !view.sent.isLost
   const make = o => ({ image: choice(o, { bg: isSent ? C.bg : C.card }), ...(isSent ? {} : { action: { do: 'prompt', chat: chat.id, text: o, replyId: reply.id, id: item.id } }) })
   return lay(
     [
-      top.keys,
+      top,
       optionKeys(reply.options, view, w, make),
       [
         rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } },
         null,
-        null,
-        { image: key(w.app, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
+        whose(chat),
+        { image: key(w.open, { icon: 'window', isDim: true }), action: { do: 'app', chat: chat.id } },
         view.sent?.id === item.id ? status(view, item, w, undefined, '', { bg: C.allow }) : null,
       ],
     ],
@@ -135,7 +141,7 @@ function app(item, view, w, rest) {
     [
       top.keys,
       code ? row(code.keys, code.pages > 1 ? { do: 'page' } : undefined) : pad([]),
-      [rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } }, null, null, { image: key(w.app, { icon: 'window', bg: C.coral }), action: { do: 'app', chat: chat.id } }, null],
+      [rest > 0 ? { image: key(w.more(rest), { dot: C.wait }), action: { do: 'next' } } : { image: key(w.later, { isDim: true }), action: { do: 'dismiss', id: item.id } }, null, null, { image: key(w.open, { icon: 'window', bg: C.coral }), action: { do: 'app', chat: chat.id } }, null],
     ],
     item.id,
   )
@@ -143,7 +149,7 @@ function app(item, view, w, rest) {
 
 const LOOK = { waiting: C.wait, working: C.work, failed: C.failed, done: C.done, idle: C.line }
 const label = (state, w) => ({ waiting: w.waiting, working: w.working, failed: w.failed, done: w.finished, idle: w.idle })[state]
-const tile = (chat, w, look) => key(chat.title, { dot: LOOK[chat.state], note: chat.isAsleep && chat.state !== 'waiting' ? w.asleep : label(chat.state, w), ...look })
+const tile = (chat, w, look) => key(chat.title, { isTitle: true, dot: LOOK[chat.state], note: chat.isAsleep && chat.state !== 'waiting' ? w.asleep : label(chat.state, w), ...look })
 const cloudKey = w => ({ image: key(w.cloudOff, { dot: C.failed, note: w.start }), action: { do: 'cloud' } })
 
 // These three also stand alone on any other profile.
@@ -197,7 +203,7 @@ function home({ chats, view, w, prompts, hasWindow, cloud, limits, isLit }) {
           { image: key(w.dictate, { icon: 'mic' }), action: { do: 'window', command: 'toggle' } },
           { image: key(w.send, { icon: 'send', bg: C.coral }), action: { do: 'window', command: 'send' } },
         ]
-      : [null, null, null, { image: key(w.app, { icon: 'window' }), action: { do: 'app' } }]),
+      : [null, null, null, { image: key(w.open, { icon: 'window' }), action: { do: 'app' } }]),
   ]
   return lay([first, second, third], 'home')
 }
