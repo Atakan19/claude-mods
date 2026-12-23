@@ -49,7 +49,7 @@ function engine(on: On, files: Map<string, string>, seen: { prompts: string[]; a
   })
 }
 const start = { cwd: '/', surface: 'terminal', isInteractive: true } as const
-const options = { language: 'en', pane: false, sounds: false, otherChats: false } as const
+const options = {} as const
 const touch = { tool_name: 'Bash', tool_input: { command: 'touch a.txt', description: 'Make a file' } }
 const setup = (hasDevice = true) => ({ files: new Map<string, string>(hasDevice ? [[`${DIR}/sessions/.keep`, '']] : []), seen: { prompts: [] as string[], aborted: [] as string[] } })
 const rowOf = (files: Map<string, string>) => JSON.parse(files.get(ROW)!)
@@ -221,4 +221,39 @@ test('the suggested answers at the end of a turn, Stop, and a text of the device
   expect(rowOf(files).handoffAt).toBe(200_000)
   expect(seen.prompts.length).toBe(2)
   expect(seen.prompts[1]).toContain('Handoff')
+})
+
+test('Handoff saves a note, then clears; a turn that failed clears nothing', { options }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const { files, seen } = setup()
+  engine(on, files, seen)
+  const commands: string[] = []
+  const filled: string[] = []
+  on('command.run', (_, e) => {
+    commands.push(e.command)
+    return { text: '' } as never
+  })
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    return { isFilled: true }
+  })
+  await $.session.start(start)
+  const round = async (n: number, reason: string) => {
+    files.set(`${DIR}/inbox/me/${n}.json`, JSON.stringify({ at: 1_000_000 + n * 1_000, do: 'handoff' }))
+    // A chat at rest looks once a second.
+    await clock.advance(1_500)
+    expect(seen.prompts.length).toBe(n)
+    await $.turn.start({ text: 'save', turnId: `t${n}` })
+    await $.turn.complete({ turnId: `t${n}`, reason, answer: '', isAborted: reason === 'aborted', durationMs: 10 } as never)
+    await clock.advance(1_000)
+  }
+  await round(1, 'aborted')
+  expect(commands).toEqual([])
+  await round(2, 'answer')
+  expect(commands).toEqual(['clear'])
+  expect(filled.length).toBe(1)
+  // A turn of the person's own clears nothing.
+  await $.turn.complete({ turnId: 't3', reason: 'answer', answer: '', isAborted: false, durationMs: 10 } as never)
+  await clock.advance(1_000)
+  expect(commands).toEqual(['clear'])
 })

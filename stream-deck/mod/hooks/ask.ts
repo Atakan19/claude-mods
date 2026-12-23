@@ -1,4 +1,4 @@
-import type { EngineInterface, PermissionRequestDecision } from 'claude-code'
+import type { EngineInterface, On, PermissionRequestDecision } from 'claude-code'
 
 import { closeDeck, deckQuestions, isDeckOn, isDialogUp, offerDeck, readDeckAnswers } from './deck'
 
@@ -38,17 +38,17 @@ export function isAnswerable(tool: string, input: unknown, isWindows: boolean) {
   return askText(input).length <= MAX_CHARS
 }
 
-type Request = { tool_name: string; tool_input: unknown; agent_id?: string; permission_suggestions?: unknown[] }
+type Request = { tool_name: string; tool_input: unknown; agent_id?: string; agent_type?: string; permission_suggestions?: unknown[] }
 const open = new Map<string, { tool: string; by: string | undefined; input: Args; settle: (value?: string) => void }>()
 let count = 0
 
 // The dialog in the app was answered: with the call's own arguments it ran or was refused.
-export function deckAskOver(e: { tool: string; agentId?: string }) {
+function askOver(e: { tool: string; agentId?: string }) {
   for (const a of open.values()) {
     if (a.tool === e.tool && a.by === e.agentId && Object.entries(a.input).every(([name, v]) => JSON.stringify((e as Args)[name]) === JSON.stringify(v))) a.settle()
   }
 }
-export function dropDeckAsks() {
+export function dropAsks() {
   for (const a of open.values()) a.settle()
 }
 
@@ -69,7 +69,7 @@ async function hold<T>($: EngineInterface, pressed: Promise<T>): Promise<T> {
 }
 
 // Resolves with the decision made on the Stream Deck, or with the answer as it came; it never throws.
-export async function askDeck<A extends { decision?: PermissionRequestDecision }>($: EngineInterface, e: Request, answer: A, agent?: string): Promise<A> {
+async function askDeck<A extends { decision?: PermissionRequestDecision }>($: EngineInterface, e: Request, answer: A): Promise<A> {
   if (!(await isDeckOn())) return answer
   const questions = e.tool_name === 'AskUserQuestion' ? deckQuestions(e.tool_input) : null
   if (!questions && !isAnswerable(e.tool_name, e.tool_input, /^[A-Za-z]:/.test($.plugin.root))) return answer
@@ -82,7 +82,7 @@ export async function askDeck<A extends { decision?: PermissionRequestDecision }
     id = `${(await $.clock.now()).toString(36)}-${crypto.randomUUID()}`
     const pressed = new Promise<string | undefined>(resolve => open.set(key, { tool: e.tool_name, by: e.agent_id, input, settle: resolve }))
     const explain = typeof input.description === 'string' ? plain(input.description).slice(0, 200) : ''
-    const by = e.agent_id ? { by: agent ?? 'Agent' } : {}
+    const by = e.agent_id ? { by: e.agent_type || 'Agent' } : {}
     const settle = (value: string) => open.get(key)?.settle(value)
     void (questions
       ? offerDeck($, { id, kind: 'question', tool: e.tool_name, text: questions.map(q => q.question).join('\n'), ...by, questions }, v => readDeckAnswers(v, questions) !== null, settle)
@@ -110,4 +110,19 @@ export async function askDeck<A extends { decision?: PermissionRequestDecision }
     open.delete(key)
     void closeDeck($, id).catch(() => {})
   }
+}
+
+export function registerAsks(on: On) {
+  on('classic.PermissionRequest', async ($, e, next) => {
+    const answer = await next(e)
+    // Answered beneath, by a rule or a settings hook: nothing is in front of the person.
+    return answer.decision ? answer : askDeck($, e, answer)
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', async ($, e, next) => {
+    const r = await next(e)
+    // A call another mod makes is none the person was asked about.
+    if (next.origin.plugin === 'engine') askOver(e)
+    return r
+  }).catch(($, e, next) => next(e))
 }

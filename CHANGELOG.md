@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- **cockpit** 0.10.0: the connection to a Stream Deck, new in 0.9.0, is gone from cockpit, with the option `deck`. It is a mod of its own now, together with the Stream Deck plugin.
 - **tidy** 0.3.2: a chat that another chat started no longer offers to archive itself, and a chat that runs others does not connect to your computer, so their messages to it need no approval. PowerShell commands on your computer stay short and plain, because one that cannot be fully checked always asks.
 - **tidy** 0.3.1: cloud sessions ask for your computer only when you want something done there or the task cannot be finished without it, no longer for a check before a merge.
 - **repository**: `.claude/settings.json` allows merging this repository's pull requests without asking, on a computer where the folder is trusted. Cloud sessions ignore it.
@@ -14,8 +15,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **cockpit** 0.7.0: the cards are small and stand at the lower right of the cockpit pane. A click on the words opens a cloud chat, in place of a link of its own. What a card in view says no longer comes as a toast too.
 
 ### Added
-- **devices**: a plugin for the Stream Deck with a Claude profile of 5 × 3 keys. A Claude key shows how many chats are at work and blinks when one waits; a press opens it. It answers permissions, questions (several at once, several choices too) and suggested answers; limits, handoff, Stop and prompts of your own as well. Chats in the cloud come along through **Claude Deck**, a small app of your own. Windows only. See [devices](devices).
-- **cockpit** 0.9.0: tells a Stream Deck on your computer what Claude waits for and takes its answers, for chats on the computer and in the cloud. Does nothing until the Stream Deck plugin is set up. Off with `deck=false`.
 - **cockpit** 0.6.0: the cards stand at the foot of the cockpit pane. A cloud chat's card opens it with one click. A question a turn ends with is answered from another chat of the computer with the answers Claude suggests. An answer that did not arrive is said.
 - **cockpit** 0.5.0: a chat of the same computer that waits can be allowed, denied or answered from the open chat, on a card on top of the cockpit pane (desktop app). This chat's own permission card moved there from its own tab. A failed turn stays there with its reason and a Continue button. Questions get a card there too, and Haiku says in one sentence what a call would do and what a long turn came to. Off with `cards=false`, `explain=false`.
 - **cockpit** 0.4.0: toasts about your other chats. The app shows a mod's toasts only for the open chat, so a chat that waited in the background said nothing; now the open chat says when another one waits, is done or failed. Off with `otherChats=false`.

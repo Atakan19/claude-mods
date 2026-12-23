@@ -1,4 +1,4 @@
-// The folder the chats and the Stream Deck share: `sessions/<chat>.json` is written by the cockpit mod, one per
+// The folder the chats and the Stream Deck share: `sessions/<chat>.json` is written by the mod in `mod/`, one per
 // chat of this computer, `inbox/<chat>/` takes the answers. For chats in the cloud the Claude Deck app writes
 // the same files and takes all their answers from `inbox/cloud/`.
 import fs from 'node:fs'

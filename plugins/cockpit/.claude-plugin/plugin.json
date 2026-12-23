@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Session cockpit: a band above the prompt, a detail pane, a line under each reply",
   "author": { "name": "Atakan19" },
   "types": "./types/index.d.ts",
@@ -23,7 +23,6 @@
     "spinner": { "type": "boolean", "title": "Spinner", "description": "Add the tool count to the working line", "default": true },
     "sounds": { "type": "boolean", "title": "Sounds", "description": "Play a sound when Claude is done or a turn fails", "default": true },
     "otherChats": { "type": "boolean", "title": "Other chats", "description": "Play the sound in the open chat when another cloud chat is done (desktop app)", "default": true },
-    "deck": { "type": "boolean", "title": "Stream Deck", "description": "Lets the Claude plugin for the Stream Deck show and answer what Claude waits for; does nothing until that is set up", "default": true },
     "handoffAtK": { "type": "number", "title": "Handoff hint at k tokens", "description": "From this context size (thousands of tokens, 200 = 200k) the band recommends /handoff; nothing runs until you type it. 0 is off", "default": 200, "min": 0, "max": 1000 }
   }
 }

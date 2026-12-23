@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { readDoc } from '../hooks/deck-link'
+import { readDoc } from '../hooks/link'
 import { G, inverse, isSigned, N, times } from '../hooks/p256'
 
 // Made with the browser's own WebCrypto, as the app on the computer does.
@@ -78,7 +78,7 @@ function engine(on: On, db: Map<string, { data: Record<string, unknown>; version
   })
 }
 const start = { cwd: '/', surface: 'desktop', isInteractive: true } as const
-const options = { language: 'en', pane: false, sounds: false, otherChats: false } as const
+const options = {} as const
 const touch = { tool_name: 'Bash', tool_input: { command: 'touch a.txt', description: 'Make a file' } }
 type Row = { title: string; state: string; asks: { id: string; explain?: string }[] }
 

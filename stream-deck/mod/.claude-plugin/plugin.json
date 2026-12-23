@@ -1,0 +1,9 @@
+{
+  "name": "stream-deck",
+  "version": "0.1.0",
+  "description": "Shows on a Stream Deck what Claude waits for and takes the answers from its keys",
+  "author": { "name": "Atakan19" },
+  "userConfig": {
+    "handoffAtK": { "type": "number", "title": "Handoff key bright at k tokens", "description": "From this context size (thousands of tokens, 200 = 200k) the Handoff key turns bright; 0 takes the key away", "default": 200, "min": 0, "max": 1000 }
+  }
+}

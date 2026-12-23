@@ -4,7 +4,7 @@
   "Name": "Claude",
   "Version": "0.3.2.0",
   "Author": "Atakan19",
-  "Description": "Answer Claude Code from the Stream Deck: allow or deny, pick an answer, send a prompt, stop. Unofficial, not made by Anthropic. Needs the cockpit mod.",
+  "Description": "Answer Claude Code from the Stream Deck: allow or deny, pick an answer, send a prompt, stop. Unofficial, not made by Anthropic. Needs the mod stream-deck in Claude Code.",
   "URL": "https://github.com/Atakan19/claude-mods",
   "Category": "Claude",
   "CategoryIcon": "imgs/category",

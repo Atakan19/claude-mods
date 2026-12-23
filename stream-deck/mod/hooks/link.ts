@@ -1,6 +1,5 @@
 import type { EngineInterface } from 'claude-code'
 
-import { readAnswer } from './chats'
 import type { DeckDoor, DeckRow } from './deck'
 import { type DeckKey, isSigned } from './p256'
 
@@ -52,9 +51,16 @@ async function find($: EngineInterface): Promise<Found | null> {
   return null
 }
 
+// The JSON inside the answer, which wraps it in a tag and may add a note after it.
+function readSession(text: string) {
+  const end = text.lastIndexOf('</other-session')
+  const body = end < 0 ? text : text.slice(0, end)
+  const ccr = parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1))?.ccr
+  return isRecord(ccr) ? ccr : null
+}
 async function session($: EngineInterface) {
   const r = await $.mcp.call('claude-code-remote', 'get_session', {})
-  return r.isError ? null : readAnswer(r.content.map(c => ('text' in c ? c.text : '')).join('\n'))
+  return r.isError ? null : readSession(r.content.map(c => ('text' in c ? c.text : '')).join('\n'))
 }
 
 export async function linkDoor($: EngineInterface, ownId: string): Promise<DeckDoor | null> {

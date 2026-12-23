@@ -1,14 +1,13 @@
 import type { EngineInterface, On } from 'claude-code'
 
-import { dropDeckAsks } from './deck-ask'
-import { isDeckWrite, linkDoor } from './deck-link'
-import { beginHandoff } from './handoff'
-import { getLive } from './state'
+import { dropAsks } from './ask'
+import { beginHandoff, handoffAfterTurn } from './handoff'
+import { isDeckWrite, linkDoor } from './link'
 
 // A Stream Deck shows what Claude waits for and answers it. The way there is a folder in the person's home:
 // every chat keeps a file on itself in `sessions/`, the Stream Deck's plugin lays an answer into `inbox/<chat>/`.
 // That plugin makes the folder; without it nothing is written. Files and no port: only what runs as this person
-// can read or answer. A chat in the cloud takes the way in deck-link.ts.
+// can read or answer. A chat in the cloud takes the way in link.ts.
 
 export type DeckQuestion = { question: string; header?: string; isMulti?: boolean; options: { label: string; description?: string }[] }
 // `value` is what a device sends back: allow, always or deny; for a question a JSON list with one text each.
@@ -28,7 +27,7 @@ export type DeckRow = {
   // What the turn ended with: Claude's question and the answers it suggests.
   reply?: { id: string; text: string; options: string[] }
   usage?: { context: number; tokens: number; model: string; fiveHour?: number; sevenDay?: number }
-  // From this many tokens on /handoff is worth it; without it, it is off.
+  // From this many tokens on a handoff is worth it; without it, the key is off.
   handoffAt?: number
 }
 
@@ -55,11 +54,11 @@ const STALE_MS = 15_000
 const MAX_PROMPT = 4_000
 
 type Waiting = { ask: DeckAsk; accept: (value: string) => boolean; settle: (value: string) => unknown }
-let isOn = false
 let starting: Promise<unknown> = Promise.resolve()
 let isWaiting = false
-// The size in tokens from which /handoff is worth it; 0 where the person turned it off.
+// The size in tokens from which a handoff is worth it; 0 where the person turned it off.
 let handoffAt = 0
+let model = ''
 let door: DeckDoor | null = null
 let triedAt: number | null = null
 let row: DeckRow | null = null
@@ -85,6 +84,16 @@ export async function isDeckOn() {
 // Whether the app shows the person something to answer.
 export const isDialogUp = () => isWaiting
 
+// Where the engine has no limits for a moment, the last ones stay.
+async function usage($: EngineInterface): Promise<DeckRow['usage']> {
+  const u = await $.session.usage()
+  const used = (kind: string) => u.rateLimits.find(l => l.kind === kind)?.percentUsed
+  const five = used('five_hour') ?? row?.usage?.fiveHour
+  const seven = used('seven_day') ?? row?.usage?.sevenDay
+  // Right after /clear the engine has no size: a new conversation holds next to nothing.
+  return { context: u.context.percent ?? 0, tokens: u.context.tokens ?? 0, model, ...(five === undefined ? {} : { fiveHour: five }), ...(seven === undefined ? {} : { sevenDay: seven }) }
+}
+
 // One write after the other, each with the row as it stands then.
 let queue: Promise<unknown> = Promise.resolve()
 function save($: EngineInterface) {
@@ -92,12 +101,7 @@ function save($: EngineInterface) {
     .then(async () => {
       if (!row || !door) return
       row.beat = await $.clock.now()
-      const live = await getLive($).catch(() => null)
-      if (live) {
-        const used = (kind: string) => live.limits.find(l => l.kind === kind)?.percentUsed
-        const [five, seven] = [used('five_hour'), used('seven_day')]
-        row.usage = { context: live.ctxPercent, tokens: live.ctxTokens, model: live.model, ...(five === undefined ? {} : { fiveHour: five }), ...(seven === undefined ? {} : { sevenDay: seven }) }
-      }
+      row.usage = await usage($).catch(() => row?.usage)
       row.asks = [...waiting.values()].map(w => w.ask)
       await door.save(row)
     })
@@ -163,7 +167,7 @@ async function obey($: EngineInterface, raw: string) {
     return
   }
   if (order.do === 'stop' && turnId !== null) await $.turn.abort({ turnId })
-  if (order.do === 'handoff' && turnId === null && handoffAt > 0) await beginHandoff($, 'clear')
+  if (order.do === 'handoff' && turnId === null && handoffAt > 0) beginHandoff($)
   if (order.do === 'prompt' && isText(order.text)) {
     // An answer to a question that is no longer the last word goes nowhere.
     if (typeof order.replyId === 'string' && order.replyId !== row?.reply?.id) return
@@ -240,10 +244,7 @@ async function rename($: EngineInterface) {
   if (title && row) await change($, { title: short(title) })
 }
 
-// Called from the hooks in data.ts: a mod has one hook without a matcher for each event.
-export async function startDeck($: EngineInterface, handoff = 0) {
-  isOn = true
-  handoffAt = handoff
+function start($: EngineInterface) {
   // In the background: the way to the cloud's mailbox must not hold up the session's start.
   starting = begin($).catch(() => {})
   // The device may come later than the chat; until then one look at the folder is all it costs.
@@ -255,15 +256,13 @@ function deckState($: EngineInterface, status: 'busy' | 'waiting' | 'idle') {
   const rest: State = row.state === 'failed' || row.state === 'idle' ? row.state : 'done'
   void change($, { state: status === 'waiting' ? 'waiting' : status === 'busy' ? 'working' : rest })
 }
-export function deckTurnStart($: EngineInterface, id: string) {
-  if (!isOn) return
+function turnStart($: EngineInterface, id: string) {
   turnId = id
   wrap = null
   suggestion = ''
   void change($, { state: 'working', reply: undefined })
 }
-export function deckTurnEnd($: EngineInterface, e: { reason: string; isAborted: boolean }) {
-  if (!isOn) return
+function turnEnd($: EngineInterface, e: { reason: string; isAborted: boolean }) {
   turnId = null
   void rename($)
   if (e.isAborted) void change($, { state: 'done' })
@@ -274,7 +273,32 @@ export function deckTurnEnd($: EngineInterface, e: { reason: string; isAborted: 
   }
 }
 
-export function registerDeck(on: On) {
+export function registerDeck(on: On, handoff: number) {
+  handoffAt = handoff
+
+  on('session.start', async ($, e, next) => {
+    // Until the first turn names the model, the settings' choice stands in.
+    const chosen = (await $.settings.read().catch(() => null))?.model
+    if (!model && typeof chosen === 'string') model = chosen
+    start($)
+    return next(e)
+  })
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) turnStart($, e.turnId)
+    return next(e)
+  })
+  on('turn.step', async function* (_$, e, next) {
+    if (e.agentId === undefined && e.model) model = e.model
+    return yield* next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      turnEnd($, e)
+      handoffAfterTurn($, e.reason === 'answer')
+    }
+    return next(e)
+  })
+
   on('tool.call', { tool: /^mcp__claude-artifacts__db_/ }, ($, e, next) =>
     next.origin.plugin === 'engine' && isDeckWrite(e.tool, { ...e })
       ? { deny: "This database is the person's own way to answer you from their Stream Deck; only they write there." }
@@ -284,7 +308,7 @@ export function registerDeck(on: On) {
   on('session.state', async ($, e, next) => {
     deckState($, e.status)
     // Answered in the app, or the turn was stopped.
-    if (e.status !== 'waiting') dropDeckAsks()
+    if (e.status !== 'waiting') dropAsks()
     return next(e)
   })
 

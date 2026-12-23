@@ -1,0 +1,11 @@
+.DS_Store
+*.log
+**/.claude-plugin/types/
+node_modules/
+.env
+.env.*
+HANDOFF.md
+
+# Built on the person's computer
+com.atakan19.claude.sdPlugin/bin/
+*.streamDeckPlugin

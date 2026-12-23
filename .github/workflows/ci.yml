@@ -19,5 +19,3 @@ jobs:
         run: npm run validate
       - name: Test mods
         run: npm test
-      - name: Test devices
-        run: npm run test:devices

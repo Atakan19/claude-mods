@@ -1,0 +1,14 @@
+{
+  "name": "claude-stream-deck",
+  "owner": {
+    "name": "Atakan19"
+  },
+  "description": "Claude Code on the Stream Deck, by Atakan19",
+  "plugins": [
+    {
+      "name": "stream-deck",
+      "source": "./mod",
+      "description": "Shows on a Stream Deck what Claude waits for and takes the answers from its keys"
+    }
+  ]
+}

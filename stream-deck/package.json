@@ -1,0 +1,12 @@
+{
+  "name": "claude-stream-deck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Answer Claude Code from a Stream Deck: a mod, a Stream Deck plugin and an app for chats in the cloud.",
+  "license": "MIT",
+  "author": "Atakan19",
+  "scripts": {
+    "validate": "claude plugin validate . && claude plugin validate mod",
+    "test": "claude plugin test mod && node --test tests/*.test.mjs"
+  }
+}
