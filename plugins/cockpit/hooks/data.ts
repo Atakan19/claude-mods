@@ -12,6 +12,7 @@ import { handoffAfterTurn, startHandoff } from './handoff'
 import { chooseLang, setLang, t } from './i18n'
 import { play } from './sound'
 import { addActivity, addEvent, addGoal, addShell, addSubchat, addTouch, setSubchatStates, addTurn, endGoals, bumpTick, countAgent, dropDoneCrew, endShells, countIdle, getCrew, getLive, setEnv, setLive, setRunning, upsertCrew } from './state'
+import { resetSuggest, suggestAfterTurn } from './suggest'
 
 type Reading = Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'>
 
@@ -273,7 +274,10 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
   // /clear, /resume, /rewind and /branch swap the conversation, /model its window.
   on('session.load', async ($, e, next) => {
     const r = await next(e)
-    if (r.skip === undefined) recount($)
+    if (r.skip === undefined) {
+      resetSuggest()
+      recount($)
+    }
     return r
   })
   on('classic.PostModelSwitch', async ($, e, next) => {
@@ -358,6 +362,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     deckTurnStart($, e.turnId)
+    resetSuggest(e.text)
     const l = await getLive($)
     turnStart = { ctx: l?.ctxTokens ?? 0, cost: l?.costUsd ?? 0, tools: 0, prompt: e.text.split('\n')[0]!.trim().slice(0, 80) }
     await setRunning($, { tools: 0 })
@@ -423,6 +428,7 @@ export function registerData(on: On, pane: boolean, sounds: boolean, language: u
       return next(e)
     }
     deckTurnEnd($, e)
+    suggestAfterTurn($, e)
     if (sounds && !e.isAborted) play($, e.reason === 'answer' ? 'done' : 'error')
     await apply($, await $.session.usage(), {
       ...(await countContext($)).parts,
