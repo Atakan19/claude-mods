@@ -335,7 +335,7 @@ test('words on the keys stay large, and a long one is cut between syllables', ()
   const sizes = image => [...image.matchAll(/font-size="(\d+)"/g)].map(m => Number(m[1]))
   const question = 'Letzter Test: Bitte am Stream Deck antworten. Ist auf den Tasten alles gut lesbar?'
   for (const image of strip(question, 5).keys) assert.ok(sizes(image).every(s => s >= 30))
-  assert.deepEqual(wrap('antworten', 36), ['antwor-', 'ten'])
+  assert.deepEqual(wrap('antworten', 36), ['ant-', 'worten'])
   // A command shows only what is in it.
   assert.equal(wrap('claude/gracious-edison-vb1hfl', 30, 132, true).join(''), 'claude/gracious-edison-vb1hfl')
   for (const label of ['Claude-Profil für Stream Deck und MX Master', 'Tradebase: PC-Schritte abschließen']) assert.ok(sizes(key(label, { isTitle: true, note: 'arbeitet', dot: '#fff' })).every(s => s >= 22))

@@ -94,7 +94,11 @@ export function key(label, { icon, bg = C.card, color = C.text, note, isOn = fal
   const size = sizes.find(s => fits(s) && (isWhole(label, s) || s <= 24)) ?? sizes.find(fits) ?? sizes.at(-1)
   let lines = wrap(label, size)
   const room = Math.max(1, Math.floor((bottom - top) / (size * 1.14)))
-  if (lines.length > room) lines = [...lines.slice(0, room - 1), `${lines[room - 1].replace(/.-?$/, '')}…`]
+  if (lines.length > room) {
+    let last = lines[room - 1].replace(/-$/, '')
+    while (width(`${last}…`, size) > SIZE - 2 * PAD) last = last.slice(0, -1)
+    lines = [...lines.slice(0, room - 1), `${last}…`]
+  }
   const first = top + (bottom - top - lines.length * size * 1.14) / 2 + size * 0.9
   body += lines.map((l, i) => line(l, 72, first + i * size * 1.14, size, ink, { anchor: 'middle', weight: 700 })).join('')
   if (note) {
